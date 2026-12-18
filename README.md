@@ -1,4 +1,4 @@
-<p align="center"><img src="og.png" alt="Zeello — know the device before you pay" width="760"></p>
+<img src="og.png" alt="Zeello — know the device before you pay" width="100%">
 
 <p align="center"><b>Zeello scans a used phone or laptop in about a minute and tells you if it's real, if it works, and what to check before you pay.</b></p>
 
@@ -14,7 +14,7 @@ In Nigeria, most phones and laptops are bought used, and almost everyone has a s
 
 **Zeello is the glass you hold up to it.**
 
-<p align="center"><img src="brand/guide-02.png" alt="The Zeello orb: four lights, four questions" width="760"></p>
+<img src="brand/guide-02.png" alt="The Zeello orb: four lights, four questions" width="100%">
 
 The Zeello orb is a clear glass sphere with four lights behind it. Each light is a question every buyer needs answered:
 
@@ -62,10 +62,7 @@ No website can read a phone's IMEI, its iCloud or Google lock, or its battery he
 
 Zeello is designed to feel calm in a tense moment: dark, quiet, with colour only where it means something.
 
-<p align="center">
-<img src="brand/guide-03.png" width="49%" alt="Logo"> <img src="brand/guide-04.png" width="49%" alt="Colour">
-<img src="brand/guide-05.png" width="49%" alt="Type and voice"> <img src="brand/guide-06.png" width="49%" alt="Shape">
-</p>
+<img src="brand/guide-overview.png" alt="Zeello brand guide: logo, colour, type and voice, shape" width="100%">
 
 The full guide is in [`brand/Zeello-Brand-Guide.pdf`](brand/Zeello-Brand-Guide.pdf), and every logo file (SVG, PNG and JPG) is in [`brand/`](brand).
 
