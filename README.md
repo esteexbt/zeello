@@ -1,68 +1,106 @@
 <p align="center"><img src="og.png" alt="Zeello — know the device before you pay" width="760"></p>
 
-Every day, someone in Nigeria hands over their savings for a used phone or laptop and walks away with a problem. Sometimes it's a clone dressed up as an iPhone. Sometimes it's a "Core i7, 16GB, RTX" laptop that turns out to be a tired i3. Sometimes it's a phone that gets blocked a week later because it was stolen, or locked to someone else's account.
+<p align="center"><b>Zeello scans a used phone or laptop in about a minute and tells you if it's real, if it works, and what to check before you pay.</b></p>
 
-The seller knows. The buyer doesn't. Zeello closes that gap in about a minute.
-
-**[Open Zeello →](https://zeello.vercel.app)**
+<p align="center"><a href="https://zeello.vercel.app"><b>Open Zeello →</b></a></p>
 
 ---
+
+## Every used device hides a story
+
+The iPhone that was really a clone. The "Core i7, 16GB, gaming laptop" that turned out to be a tired old i3. The phone that got blocked a week later because it was stolen. The one that locked itself to a stranger's account the moment it was reset.
+
+In Nigeria, most phones and laptops are bought used, and almost everyone has a story like this. Every one of those buyers held the device in their hands before paying. They just couldn't see inside it.
+
+**Zeello is the glass you hold up to it.**
+
+<p align="center"><img src="brand/guide-02.png" alt="The Zeello orb: four lights, four questions" width="760"></p>
+
+The Zeello orb is a clear glass sphere with four lights behind it. Each light is a question every buyer needs answered:
+
+| | Question | What Zeello checks |
+|---|---|---|
+| 🔵 | **Is it real?** | The chip and model inside, against what the seller claims |
+| 🩷 | **Does it work?** | Speaker, mic, cameras, sensors, screen, keyboard, battery |
+| 🟠 | **Is it free to sell?** | Apple ID and Google locks, IMEI, NCC `*315#`, signs of theft |
+| 🟣 | **What should I do?** | One straight answer: *Looks genuine*, *Be careful*, or *Don't pay* |
 
 ## How it works
 
-1. **Open Zeello on the device you're about to buy.** No app to install, no account, nothing to type.
-2. **Tell it what the seller is calling it**, if you like. Skip it and Zeello still works.
-3. **Let it scan.** Zeello reads the hardware inside and tests the speaker, mic, cameras, sensors and battery on its own.
-4. **Read the verdict.** A score, a clear answer (*Looks genuine*, *Be careful*, or *Don't pay*), and the exact checks to do before money changes hands.
+**1. Open Zeello on the device you're about to buy.** No app, no account, no phone expert needed.
+
+**2. Let it scan.** Zeello reads the hardware inside and tests it on its own. If you like, tell it what the seller is calling the device and it will check the claim.
+
+**3. Get your answer.** A score, a verdict, and a short "before you pay" list made for that exact device.
 
 ## What it catches
 
-**Phones**
-- **Clones.** A fake iPhone can copy the logo, the box and the screens, but not Apple's chip. Zeello reads the chip itself.
-- **Wrong model.** "iPhone 15 Pro" that's really an 11. A "Galaxy S24" running a budget chip.
-- **Faults.** Dead speaker or mic, black cameras, a silent motion sensor, dead spots on the touchscreen, stuck pixels.
-- **No more updates.** Phones the maker has stopped supporting.
-- **Locks and theft.** Step-by-step checks for Apple ID, Google account lock, IMEI matching and NCC registration (`*315#`).
+**On phones**
+- **Clones.** A fake iPhone can copy the logo, the box and the screens. It can't copy Apple's chip.
+- **The wrong model.** An "iPhone 15 Pro" that's really an older iPhone. A "Galaxy S24" running a budget chip.
+- **Hidden faults.** Dead speaker or mic, black cameras, a silent motion sensor, touchscreen dead spots, damaged pixels.
+- **Phones left behind.** Models the maker has stopped updating.
 
-**Laptops**
-- **Fake specs.** "i7" with the threads of an i3, "16GB" that reports 8, "gaming laptop" with no graphics card.
-- **Faults.** A full keyboard test where every key lights up, trackpad, display, webcam, speaker and mic.
-- **Hidden costs.** Worn battery, old processor generation, Windows 10 with no free security updates, BIOS passwords.
+**On laptops**
+- **Fake specs.** An "i7" with the processor of an i3, "16GB" that's really 8, a "gaming laptop" with no graphics card.
+- **Hidden faults.** A keyboard test where every key lights up as you press it, plus trackpad, display, webcam, speaker and mic.
+- **Hidden costs.** A worn battery, an old processor generation, Windows 10 with no free security updates, a locked BIOS.
 
-## Share the result
+## Proof you can share
 
-Every scan makes a clean result card to send on WhatsApp or X, plus a link that opens the full report on any phone or laptop. Show the seller, show a friend, keep it as proof.
+Every scan becomes a result card for WhatsApp or X, and a link that opens the full report on any phone or laptop. Buyers get a second opinion. Honest sellers get proof that says more than "e dey work well, no wahala."
 
 ## Private by design
 
-Everything runs on the device being checked. Nothing is uploaded and there are no accounts. A shared link carries the result inside itself, so no server ever sees it.
+Zeello runs entirely on the device being checked. Nothing is uploaded, nothing is stored, and there's no account. Even a shared link carries the result inside itself.
 
-## Honest about limits
+## Honest about its limits
 
-A website can't read a phone's IMEI, the iCloud or Google lock status, or battery health. So Zeello doesn't pretend to. For those, it tells you exactly where to look and what a bad answer means.
+No website can read a phone's IMEI, its iCloud or Google lock, or its battery health. Zeello doesn't pretend to. Where it can't see, it tells you exactly where to look and what a bad answer means.
+
+## The brand
+
+Zeello is designed to feel calm in a tense moment: dark, quiet, with colour only where it means something.
+
+<p align="center">
+<img src="brand/guide-03.png" width="49%" alt="Logo"> <img src="brand/guide-04.png" width="49%" alt="Colour">
+<img src="brand/guide-05.png" width="49%" alt="Type and voice"> <img src="brand/guide-06.png" width="49%" alt="Shape">
+</p>
+
+The full guide is in [`brand/Zeello-Brand-Guide.pdf`](brand/Zeello-Brand-Guide.pdf), and every logo file (SVG, PNG and JPG) is in [`brand/`](brand).
+
+## Where it's going
+
+- Stolen and blacklist checks straight from IMEI databases
+- Verified results that can't be edited, for shops that want to prove their stock
+- Tablets, smartwatches and more laptop brands
+- Pidgin, Yoruba, Igbo and Hausa
 
 ---
 
-## For developers
+<details>
+<summary><b>For developers</b></summary>
 
-Zeello is a plain static site: `index.html`, `styles.css`, `app.js` and `models.js`. There's no build step and no dependencies.
+<br>
+
+Zeello is a plain static site with no build step and no dependencies.
+
+| File | What it does |
+|---|---|
+| `index.html` | Page shell, icons and link previews |
+| `styles.css` | The design system |
+| `app.js` | Device reading, identity checks, tests, scoring, share card |
+| `models.js` | iPhone screen sizes and iOS support, Android model codes, flagship chips |
+| `brand/` | Logo files and brand guide |
+| `probe/` | Raw hardware readout used while building detection |
 
 ```
 npx serve .          # run locally
 npx vercel --prod    # deploy
 ```
 
-- `models.js`: every iPhone's screen size and last supported iOS, Android brand model codes, and which chips real flagship phones use.
-- `app.js`: device reading, identity checks, the automatic tests, the eye tests, scoring and the share card.
-- `probe/`: a raw hardware readout page used while building the detection.
+**Built with:** WebGL `WEBGL_debug_renderer_info`, User-Agent Client Hints, Web Audio API, MediaDevices `getUserMedia`, DeviceOrientation, Battery Status, Canvas, Web Share and Clipboard APIs · Inter Tight (Google Fonts, SIL OFL) · Vercel · Claude (Anthropic) as AI pair-programmer.
 
-### Built with
-- **WebGL** `WEBGL_debug_renderer_info`: reads the real graphics chip
-- **User-Agent Client Hints**: real Android model code and system version
-- **Web Audio API** + **MediaDevices (getUserMedia)**: speaker and mic loopback test, camera tests
-- **DeviceOrientation**, **Battery Status** and **Canvas** APIs
-- **Inter Tight** (Google Fonts, SIL Open Font License)
-- **Vercel**: hosting
-- **Claude** (Anthropic): AI pair-programmer for research and code
+</details>
 
-Design by Estee.
+<p align="center"><sub>Built for Zura Hack: Beta Edition · Brand and design by Estee</sub></p>
