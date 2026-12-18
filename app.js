@@ -473,7 +473,9 @@
     for (let j = 0; j <= H; j += 60) { x.beginPath(); x.moveTo(0, j + 0.5); x.lineTo(W, j + 0.5); x.stroke(); }
 
     x.textBaseline = 'alphabetic';
-    x.fillStyle = '#f5f5f7'; x.font = F(400, 38); x.textAlign = 'left'; x.fillText(BRAND, 72, 112);
+    const mark = await new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = 'icons/mark.png'; });
+    if (mark) x.drawImage(mark, 52, 60, 78, 78);
+    x.fillStyle = '#f5f5f7'; x.font = F(400, 38); x.textAlign = 'left'; x.fillText(BRAND, mark ? 132 : 72, 112);
     x.fillStyle = 'rgba(245,245,247,0.5)'; x.font = F(300, 28); x.textAlign = 'right'; x.fillText(fmtDate(state.at), W - 72, 110);
 
     const cx = W / 2, cy = 340, R = 140;

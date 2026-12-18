@@ -1,6 +1,4 @@
-# Zeello
-
-**Know the device before you pay.**
+<p align="center"><img src="og.png" alt="Zeello — know the device before you pay" width="760"></p>
 
 Every day, someone in Nigeria hands over their savings for a used phone or laptop and walks away with a problem. Sometimes it's a clone dressed up as an iPhone. Sometimes it's a "Core i7, 16GB, RTX" laptop that turns out to be a tired i3. Sometimes it's a phone that gets blocked a week later because it was stolen, or locked to someone else's account.
 
