@@ -66,6 +66,12 @@ Zeello is designed to feel calm in a tense moment: dark, quiet, with colour only
 
 The full guide is in [`brand/Zeello-Brand-Guide.pdf`](brand/Zeello-Brand-Guide.pdf), and every logo file (SVG, PNG and JPG) is in [`brand/`](brand).
 
+## The small print
+
+Zeello gives guidance, not a guarantee. It reads what a browser is allowed to read, and some things can be hidden or faked beyond that. Always do the checks it lists before you pay.
+
+Zeello is an independent project. It isn't affiliated with, endorsed by or sponsored by Apple, Google, Samsung, Tecno, Infinix, itel, Xiaomi, Oppo, Vivo, Realme, Intel, AMD, NVIDIA, Microsoft or the Nigerian Communications Commission. Their names are used only to identify devices and services.
+
 ## Where it's going
 
 - Stolen and blacklist checks straight from IMEI databases
@@ -89,14 +95,13 @@ Zeello is a plain static site with no build step and no dependencies.
 | `app.js` | Device reading, identity checks, tests, scoring, share card |
 | `models.js` | iPhone screen sizes and iOS support, Android model codes, flagship chips |
 | `brand/` | Logo files and brand guide |
-| `probe/` | Raw hardware readout used while building detection |
 
 ```
 npx serve .          # run locally
 npx vercel --prod    # deploy
 ```
 
-**Built with:** WebGL `WEBGL_debug_renderer_info`, User-Agent Client Hints, Web Audio API, MediaDevices `getUserMedia`, DeviceOrientation, Battery Status, Canvas, Web Share and Clipboard APIs · Inter Tight (Google Fonts, SIL OFL) · Vercel · Claude (Anthropic) as AI pair-programmer.
+**Built with:** WebGL `WEBGL_debug_renderer_info`, User-Agent Client Hints, Web Audio API, MediaDevices `getUserMedia`, DeviceOrientation, Battery Status, Canvas, Web Share and Clipboard APIs · Inter Tight (self-hosted, SIL Open Font License, see `fonts/OFL.txt`) · Vercel · Claude (Anthropic) as AI pair-programmer.
 
 </details>
 

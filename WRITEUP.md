@@ -25,10 +25,13 @@ A plain static web app (HTML, CSS and vanilla JavaScript) with no frameworks and
 
 ## Credits: libraries, APIs and tools used
 - **Browser APIs:** WebGL with `WEBGL_debug_renderer_info` (graphics chip), User-Agent Client Hints (Android model and system version), Web Audio API and MediaDevices `getUserMedia` (speaker, mic and camera tests), DeviceOrientation API (motion sensor), Battery Status API, Canvas API (share card), Web Share API and Clipboard API.
-- **Font:** Inter Tight via Google Fonts (SIL Open Font License). Wordmark outlines made with fontTools.
+- **Font:** Inter Tight by The Inter Project Authors, self-hosted (SIL Open Font License 1.1). Wordmark outlines made with fontTools.
 - **Hosting:** Vercel.
 - **Design references (studied, no code copied):** spell.sh, Craftwork, Aceternity UI, 8bitcn, Cult UI, SmoothUI, Planes, Magic UI, Park UI.
 - **AI tools:** Claude (Anthropic), used as an AI pair-programmer for research, code and testing.
 - **Public information:** Apple's iPhone screen sizes and iOS support lists, and NCC's `*315#` device verification service.
 
 No third-party code libraries were used.
+
+## Disclaimer
+Zeello gives guidance, not a guarantee, and is not affiliated with Apple, Google, Samsung, Intel, AMD, NVIDIA, Microsoft, the NCC or any other brand named. Names are used only to identify devices.

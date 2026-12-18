@@ -13,6 +13,7 @@
   try { const h = location.hash.match(/^#r=(.+)$/); if (h) SHARED = JSON.parse(b64d(h[1])); } catch (e) { SHARED = null; }
   if (SHARED) LAP = SHARED.k === 'l';
   const NOUN = LAP ? 'laptop' : 'phone';
+  const TESTS = LAP ? [['sound', 'Speaker & mic', 'speaker'], ['front', 'Webcam', 'webcam']] : [['sound', 'Speaker & mic', 'speaker'], ['rear', 'Back camera', 'camera'], ['front', 'Front camera', 'selfie'], ['motion', 'Motion sensor', 'motion']];
   document.documentElement.classList.add(LAP ? 'is-lap' : 'is-phone');
 
   // ---------- Icons ----------
@@ -21,7 +22,6 @@
     cross: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
     dash: '<path d="M7 12h10"/>',
     speaker: '<path d="M4 9.5v5h3.5L12 18V6L7.5 9.5z"/><path d="M15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10"/>',
-    mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
     camera: '<path d="M4 8.5A1.5 1.5 0 0 1 5.5 7H8l1.5-2.5h5L16 7h2.5A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="12.5" r="3.5"/>',
     selfie: '<rect x="6" y="2.5" width="12" height="19" rx="3"/><circle cx="12" cy="6" r="1"/>',
     motion: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2"/>',
@@ -32,26 +32,24 @@
     iphone: '<rect x="6.5" y="2.5" width="11" height="19" rx="3"/><path d="M10.5 5h3"/>',
     android: '<rect x="6.5" y="2.5" width="11" height="19" rx="2"/><circle cx="12" cy="5.2" r=".6"/>',
     chev: '<path d="M9.5 6.5l5.5 5.5-5.5 5.5"/>',
-    laptop: '<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2.5 19h19"/>',
     keyboard: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6.5 10h.01M9.5 10h.01M12.5 10h.01M15.5 10h.01M18 10h.01M7.5 14h9"/>',
     trackpad: '<rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="M4 15h16M12 15v4"/>',
     plug: '<path d="M9 3v5M15 3v5M7 8h10v3a5 5 0 0 1-10 0zM12 16v5"/>',
-    webcam: '<circle cx="12" cy="10" r="6.5"/><circle cx="12" cy="10" r="2.5"/><path d="M8 20.5h8M12 16.5v4"/>',
-    vibrate: '<rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4.5 9v6M19.5 9v6"/>'
+    webcam: '<circle cx="12" cy="10" r="6.5"/><circle cx="12" cy="10" r="2.5"/><path d="M8 20.5h8M12 16.5v4"/>'
   };
   const ic = (n, cls = '') => '<svg class="' + cls + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' + P[n] + '</svg>';
 
   // ---------- State ----------
   const fresh = () => ({ screen: 'home', claim: { platform: '', brand: '', model: '', cpu: '', ram: '', gpu: '' }, device: null, identity: null, auto: {}, manual: {}, imei: '', at: null });
   let state = fresh();
-  try { const s = sessionStorage.getItem('pc3'); if (s) state = Object.assign(fresh(), JSON.parse(s)); } catch (e) {}
+  try { const s = sessionStorage.getItem('zeello'); if (s) state = Object.assign(fresh(), JSON.parse(s)); } catch (e) {}
   if (state.screen === 'scan') state.screen = state.identity ? 'report' : 'home';
   if (SHARED) {
     state = fresh(); state.screen = 'report'; state.at = SHARED.at;
     state.identity = { name: SHARED.n || '', status: SHARED.s || 'warn', title: SHARED.t || '', text: SHARED.x || '', facts: SHARED.f || [], updates: SHARED.u || null };
     state.auto = SHARED.a || {}; state.manual = SHARED.m || {};
   }
-  const save = () => { if (SHARED) return; try { sessionStorage.setItem('pc3', JSON.stringify(state)); } catch (e) {} };
+  const save = () => { if (SHARED) return; try { sessionStorage.setItem('zeello', JSON.stringify(state)); } catch (e) {} };
   const go = (s) => { state.screen = s; save(); render(); window.scrollTo(0, 0); };
 
   // ---------- Reading the phone ----------
@@ -59,7 +57,7 @@
     const d = { renderer: '', vendor: '', model: '', platform: '', platformVersion: '', ua: navigator.userAgent };
     try {
       const gl = document.createElement('canvas').getContext('webgl', LAP ? { powerPreference: 'high-performance' } : undefined);
-      if (gl) { const x = gl.getExtension('WEBGL_debug_renderer_info'); d.vendor = x ? gl.getParameter(x.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR); d.renderer = x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); }
+      if (gl) { const x = gl.getExtension('WEBGL_debug_renderer_info'); d.vendor = x ? gl.getParameter(x.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR); d.renderer = x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); const lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext(); }
     } catch (e) {}
     try { if (navigator.userAgentData) { const h = await navigator.userAgentData.getHighEntropyValues(['model', 'platformVersion']); d.model = h.model || ''; d.platform = navigator.userAgentData.platform || ''; d.platformVersion = h.platformVersion || ''; } } catch (e) {}
     d.iosUA = /iPhone|iPad|iPod/.test(d.ua);
@@ -250,13 +248,13 @@
   }
 
   async function testMotion() {
-    let got = 0, moved = 0, last = null;
-    const on = (e) => { if (e.gamma == null) return; got++; if (last) moved += Math.abs(e.gamma - last[0]) + Math.abs(e.beta - last[1]); last = [e.gamma, e.beta]; };
+    let got = 0;
+    const on = (e) => { if (e.gamma != null) got++; };
     addEventListener('deviceorientation', on);
     await wait(2600);
     removeEventListener('deviceorientation', on);
     if (!got) return { status: 'warn', text: 'No sensor data', hint: 'Motion access may be blocked. On a faulty phone the sensor stays silent.' };
-    return { status: 'good', text: moved > 3 ? 'Responding' : 'Responding' };
+    return { status: 'good', text: 'Responding' };
   }
 
   async function testBattery() {
@@ -402,7 +400,7 @@
     const sec = (h, rows, foot) => '<div class="sec">' + (h ? '<p class="sec-h">' + h + '</p>' : '') + '<div class="rows">' + rows + '</div>' + (foot ? '<p class="sec-f">' + foot + '</p>' : '') + '</div>';
     const row = (k, v, extra = '') => '<div class="row"' + extra + '><span class="k">' + k + '</span><span class="v">' + v + '</span></div>';
 
-    const autoRows = LAP ? [['sound', 'Speaker & mic', 'speaker'], ['front', 'Webcam', 'webcam']] : [['sound', 'Speaker & mic', 'speaker'], ['rear', 'Back camera', 'camera'], ['front', 'Front camera', 'selfie'], ['motion', 'Motion sensor', 'motion']];
+    const autoRows = TESTS;
     const hints = autoRows.map((t) => state.auto[t[0]] && state.auto[t[0]].hint).filter(Boolean);
 
     const foot = (c) => SHARED ? '<div class="foot ' + c + '"><button class="btn btn-white" data-act="own">Scan a device yourself</button></div>' : '<div class="foot ' + c + '"><button class="btn btn-white" data-act="share">Share result</button><button class="btn btn-ghost" data-act="restart">Scan another ' + NOUN + '</button></div>';
@@ -432,6 +430,7 @@
         mustDo().map((m, i) => '<div class="row todo"><span class="n">' + (i + 1) + '</span><div style="flex:1"><div class="t">' + m[0] + '</div><div class="h">' + m[1] + '</div>' +
           (m[2] === 'imei' ? '<input id="imei" class="input" inputmode="numeric" maxlength="15" placeholder="Type it here to check it" value="' + esc(state.imei) + '" style="margin-top:12px;height:44px;font-size:15px"><div id="imei-res" class="small" style="margin-top:8px">' + imeiRes() + '</div>' : '') +
           '</div></div>').join(''))) +
+      '<p class="fine">Zeello gives guidance, not a guarantee. It can\'t see everything, so always do the checks above before you pay. Everything ran on this device and nothing was uploaded. Zeello isn\'t affiliated with any brand named here.</p>' +
       '</div>' + foot('end-foot') + '</section>';
   };
 
@@ -457,6 +456,7 @@
   const shareUrl = () => location.origin + location.pathname + '#r=' + b64e(JSON.stringify(payload()));
   const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'; };
 
+  let markImg = null;
   async function drawCard() {
     try { await document.fonts.load('300 80px "Inter Tight"'); await document.fonts.load('400 40px "Inter Tight"'); } catch (e) {}
     const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -473,7 +473,7 @@
     for (let j = 0; j <= H; j += 60) { x.beginPath(); x.moveTo(0, j + 0.5); x.lineTo(W, j + 0.5); x.stroke(); }
 
     x.textBaseline = 'alphabetic';
-    const mark = await new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = 'icons/mark.png'; });
+    const mark = markImg || (markImg = await new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = 'icons/mark.png'; }));
     if (mark) x.drawImage(mark, 52, 60, 78, 78);
     x.fillStyle = '#f5f5f7'; x.font = F(400, 38); x.textAlign = 'left'; x.fillText(BRAND, mark ? 132 : 72, 112);
     x.fillStyle = 'rgba(245,245,247,0.5)'; x.font = F(300, 28); x.textAlign = 'right'; x.fillText(fmtDate(state.at), W - 72, 110);
@@ -489,7 +489,7 @@
     while (x.measureText(id.name || '').width > W - 144 && size > 40) { size -= 4; x.font = F(300, size); }
     x.fillStyle = '#f5f5f7'; x.fillText(id.name || '', cx, 670);
 
-    const tests = (LAP ? [['sound', 'Speaker & mic'], ['front', 'Webcam']] : [['sound', 'Speaker & mic'], ['rear', 'Back camera'], ['front', 'Front camera'], ['motion', 'Motion sensor']])
+    const tests = TESTS
       .filter((t) => state.auto[t[0]]).map((t) => [t[1], state.auto[t[0]].text, state.auto[t[0]].status === 'good' ? '' : state.auto[t[0]].status]);
     const rows = [['Hardware', id.status === 'good' ? 'Genuine' : id.title, id.status === 'good' ? '' : id.status], ...(id.facts || []).slice(0, Math.max(2, 6 - tests.length)).map((f) => [f[0], f[1], f[2] || '']), ...tests].slice(0, 7);
     const L = 72, RR = W - 72, rh = 64; let y = 750;
@@ -540,7 +540,7 @@
   function overlay(html, mount) { closeOverlay(); const el = document.createElement('div'); el.className = 'overlay'; el.innerHTML = html; document.body.appendChild(el); cleanup = mount ? mount(el) : null; return el; }
   function closeOverlay() { if (typeof cleanup === 'function') { try { cleanup(); } catch (e) {} } cleanup = null; $$('.overlay, .color-test, .touch-grid, .touch-hint, .touch-stop').forEach((e) => e.remove()); }
   function setManual(id, v) { state.manual[id] = v; save(); closeOverlay(); render(); }
-  const ask = (id, title, text, extra = '', okId) => '<div class="ov-body"><h1>' + title + '</h1><p class="muted">' + text + '</p>' + extra + '</div><div class="ov-foot"><div class="pair"><button class="btn btn-bad" data-m="' + id + ':fail">Problem</button><button class="btn btn-good" data-m="' + id + ':pass"' + (okId ? ' id="' + okId + '" disabled' : '') + '>Works</button></div><button class="btn btn-ghost" data-m="' + id + ':close">Not now</button></div>';
+  const ask = (id, title, text) => '<div class="ov-body"><h1>' + title + '</h1><p class="muted">' + text + '</p></div><div class="ov-foot"><div class="pair"><button class="btn btn-bad" data-m="' + id + ':fail">Problem</button><button class="btn btn-good" data-m="' + id + ':pass">Works</button></div><button class="btn btn-ghost" data-m="' + id + ':close">Not now</button></div>';
 
   const RUN = {};
   RUN.touch = () => {
@@ -565,13 +565,14 @@
       document.body.appendChild(el);
     };
   });
-  RUN.buttons = () => {
-    const items = ['Volume up', 'Volume down', 'Power button', (state.device && state.device.apple) ? 'Face ID or Touch ID' : 'Fingerprint or face unlock', 'A call: you hear the other person'];
-    overlay('<div class="ov-body"><h1>Buttons</h1><p class="muted">Press each one and tick it.</p><div class="card" style="padding:4px 18px;margin-top:8px">' +
-      items.map((t, i) => '<label class="todo" style="align-items:center;cursor:pointer"><span class="n" id="b' + i + '">' + (i + 1) + '</span><span style="flex:1">' + t + '</span><input type="checkbox" data-b="' + i + '" style="width:20px;height:20px;accent-color:#4ade80"></label>').join('') + '</div></div>' +
-      '<div class="ov-foot"><div class="pair"><button class="btn btn-bad" data-m="buttons:fail">Something failed</button><button class="btn btn-good" data-m="buttons:pass" id="bok" disabled>All work</button></div><button class="btn btn-ghost" data-m="buttons:close">Not now</button></div>',
-      (el) => { el.addEventListener('change', () => { $('#bok', el).disabled = $$('input', el).some((c) => !c.checked); }); });
-  };
+  function checklist(id, title, intro, items) {
+    overlay('<div class="ov-body"><h1>' + title + '</h1><p class="muted">' + intro + '</p><div class="card" style="padding:4px 18px;margin-top:8px">' +
+      items.map((t, i) => '<label class="todo" style="align-items:center;cursor:pointer"><span class="n">' + (i + 1) + '</span><span style="flex:1">' + t + '</span><input type="checkbox" style="width:20px;height:20px;accent-color:#4ade80"></label>').join('') + '</div></div>' +
+      '<div class="ov-foot"><div class="pair"><button class="btn btn-bad" data-m="' + id + ':fail">Something failed</button><button class="btn btn-good" data-m="' + id + ':pass" id="clok" disabled>All work</button></div><button class="btn btn-ghost" data-m="' + id + ':close">Not now</button></div>',
+      (el) => { el.addEventListener('change', () => { $('#clok', el).disabled = $$('input', el).some((c) => !c.checked); }); });
+  }
+  RUN.buttons = () => checklist('buttons', 'Buttons', 'Press each one and tick it.', ['Volume up', 'Volume down', 'Power button', (state.device && state.device.apple) ? 'Face ID or Touch ID' : 'Fingerprint or face unlock', 'A call: you hear the other person']);
+  RUN.ports = () => checklist('ports', 'Charger & ports', 'Try each one and tick it.', ['Charger charges it (battery % goes up)', 'Every USB port reads a flash drive or phone', 'Headphone jack plays sound', 'Hinge holds the screen firmly', 'Wi-Fi connects']);
 
   RUN.keyboard = () => {
     const mac = /Mac/.test(UA);
@@ -606,14 +607,6 @@
         return () => removeEventListener('keydown', on, true);
       });
   };
-  RUN.ports = () => {
-    const items = ['Charger charges it (battery % goes up)', 'Every USB port reads a flash drive or phone', 'Headphone jack plays sound', 'Hinge holds the screen firmly', 'Wi-Fi connects'];
-    overlay('<div class="ov-body"><h1>Charger & ports</h1><p class="muted">Try each one and tick it.</p><div class="card" style="padding:4px 18px;margin-top:8px">' +
-      items.map((t, i) => '<label class="todo" style="align-items:center;cursor:pointer"><span class="n">' + (i + 1) + '</span><span style="flex:1">' + t + '</span><input type="checkbox" style="width:20px;height:20px;accent-color:#4ade80"></label>').join('') + '</div></div>' +
-      '<div class="ov-foot"><div class="pair"><button class="btn btn-bad" data-m="ports:fail">Something failed</button><button class="btn btn-good" data-m="ports:pass" id="pok" disabled>All work</button></div><button class="btn btn-ghost" data-m="ports:close">Not now</button></div>',
-      (el) => { el.addEventListener('change', () => { $('#pok', el).disabled = $$('input', el).some((c) => !c.checked); }); });
-  };
-
   async function retest(id) {
     const tile = $('[data-retest="' + id + '"] .st'); if (tile) { tile.className = 'st shimmer'; tile.textContent = 'Testing…'; }
     let r = null;
