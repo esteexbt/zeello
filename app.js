@@ -407,7 +407,7 @@
     const autoRows = TESTS;
     const hints = autoRows.map((t) => state.auto[t[0]] && state.auto[t[0]].hint).filter(Boolean);
 
-    const shareRow = '<div class="share-row"><button class="btn btn-white btn-x" data-act="x">' + X_LOGO + 'Share on X</button><button class="btn btn-glass" data-act="share">More ways to share</button></div><p class="small x-note" hidden>Your result image is saved. Attach it to your post on X.</p>';
+    const shareRow = '<div class="share-row"><button class="btn btn-white btn-x" data-act="x">' + X_LOGO + 'Share on X</button><button class="btn btn-glass" data-act="share">More ways to share</button></div>';
     const foot = (c) => SHARED ? '<div class="foot ' + c + '"><button class="btn btn-white" data-act="own">Scan a device yourself</button></div>' : '<div class="foot ' + c + '"><button class="btn btn-glass" data-act="restart">Scan another ' + NOUN + '</button></div>';
     return '<section class="screen report" style="padding-top:36px"><aside class="side">' +
       // Hero
@@ -526,7 +526,6 @@
     return (cardCache = { key, blob, file });
   }
   const canShareFiles = () => { try { return !!(navigator.share && navigator.canShare && navigator.canShare({ files: [new File([''], 'card.png', { type: 'image/png' })] })); } catch (e) { return false; } };
-  const saveCard = (card) => { const u = URL.createObjectURL(card.blob), a = document.createElement('a'); a.href = u; a.download = card.file.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); };
 
   // The post people see on X. Short link only, so the image does the talking.
   function postText() {
@@ -537,17 +536,8 @@
       '\n\nCheck if your ' + NOUN + ' is original or fake at ' + location.host + ', then post your result and tag 3 friends.\n\n' + SHARE_TAG;
   }
 
-  // Save the result image, then open X with the post already written.
-  // X doesn't let a website attach an image to a post, so the person adds the saved image.
-  function shareX() {
-    const card = cachedCard();
-    if (card) saveCard(card);
-    else getCard().then(saveCard).catch(() => {});
-    window.open('https://x.com/intent/post?text=' + encodeURIComponent(postText()), '_blank', 'noopener');
-    const note = $('.x-note'); if (note) note.hidden = false;
-  }
-
-  async function openShare() {
+  // mode 'x': save the card, then post on X. Otherwise: share the image or copy the link.
+  async function openShare(mode) {
     const url = shareUrl();
     const { blob, file } = await getCard();
     const canFiles = canShareFiles();
@@ -555,13 +545,24 @@
     const bg = document.createElement('div'); bg.className = 'sheet-bg share-bg';
     bg.innerHTML = '<div class="sheet share-sheet" role="dialog" aria-label="Share result"><div class="grab"></div>' +
       '<img class="card-preview" src="' + src + '" alt="Scan result card">' +
-      '<div class="share-actions"><button class="btn btn-white" data-s="img">' + (canFiles ? 'Share image' : 'Save image') + '</button><button class="btn btn-glass" data-s="link">Copy link</button></div></div>';
+      (mode === 'x'
+        ? '<div class="share-actions"><button class="btn btn-white" data-s="save">Save image</button><button class="btn btn-glass" data-s="post">' + X_LOGO + 'Post on X</button></div></div>'
+        : '<div class="share-actions"><button class="btn btn-white" data-s="img">' + (canFiles ? 'Share image' : 'Save image') + '</button><button class="btn btn-glass" data-s="link">Copy link</button></div></div>');
+    let saved = false;
+    const save = () => { const a = document.createElement('a'); a.href = src; a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); saved = true; };
     const close = () => { bg.classList.add('out'); setTimeout(() => { bg.remove(); URL.revokeObjectURL(src); }, 200); };
     bg.addEventListener('click', (e) => {
       e.stopPropagation();
       const b = e.target.closest('[data-s]');
       if (!b) { if (!e.target.closest('.sheet')) close(); return; }
-      if (b.dataset.s === 'img') {
+      if (b.dataset.s === 'save') {
+        if (!saved) save(); b.textContent = 'Saved';
+        // Saved, so Post on X becomes the main button
+        b.classList.replace('btn-white', 'btn-glass'); const post = $('[data-s="post"]', bg); if (post) post.classList.replace('btn-glass', 'btn-white');
+      } else if (b.dataset.s === 'post') {
+        if (!saved) save();
+        window.open('https://x.com/intent/post?text=' + encodeURIComponent(postText()), '_blank', 'noopener');
+      } else if (b.dataset.s === 'img') {
         if (canFiles) navigator.share({ files: [file], text: postText() }).catch(() => {});
         else { const a = document.createElement('a'); a.href = src; a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); b.textContent = 'Saved'; }
       } else {
@@ -720,7 +721,7 @@
     else if (d.act === 'skip-claim') { state.claim = fresh().claim; startScan(); }
     else if (d.act === 'restart') { closeOverlay(); state = fresh(); save(); render(); }
     else if (d.act === 'share') openShare();
-    else if (d.act === 'x') shareX();
+    else if (d.act === 'x') openShare('x');
     else if (d.act === 'own') location.replace(location.pathname);
     else if (d.manual) RUN[d.manual]();
     else if (d.retest) retest(d.retest);

@@ -320,8 +320,7 @@ button.row .k { color:var(--text); }
 
 /* Share on X */
 .btn .x-logo { width: 16px; height: 16px; flex: none; }
-.share-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 34px; }
-.share-row .btn { white-space: nowrap; }
-@media (max-width: 359px) { .share-row { grid-template-columns: 1fr; } }
-.x-note { margin: -24px 0 34px; text-align: center; }
-.is-lap .report .share-row, .is-lap .report .x-note { max-width: 460px; margin-left: auto; margin-right: auto; }
+/* Phones: one button per line so labels never touch the edges. Laptops: side by side. */
+.share-row { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 34px; }
+.share-row .btn, .share-actions .btn { padding: 0 22px; white-space: nowrap; }
+.is-lap .report .share-row { grid-template-columns: 1fr 1fr; max-width: 520px; margin-left: auto; margin-right: auto; }
