@@ -50,13 +50,13 @@ window.IPHONES = [
 
 // Android brands: how the real model code usually starts when Chrome reports it.
 window.ANDROID_BRANDS = [
-  { id: 'samsung', name: 'Samsung', match: /^SM-/i },
+  { id: 'samsung', name: 'Samsung', match: /^(SAMSUNG-)?(SM-|GT-|SGH-|SCH-|SPH-|SHV-|SHW-|SC-\d{2}[A-Z]\b|SC[GVL]\d{2}\b)/i },
   { id: 'tecno', name: 'Tecno', match: /^TECNO/i },
   { id: 'infinix', name: 'Infinix', match: /^Infinix/i },
   { id: 'itel', name: 'itel', match: /^itel/i },
-  { id: 'xiaomi', name: 'Xiaomi / Redmi / POCO', match: /^(Redmi|POCO|Mi |Xiaomi|M\d{4}|2\d{3}[A-Z0-9]{3,})/i },
+  { id: 'xiaomi', name: 'Xiaomi / Redmi / POCO', match: /^(Redmi|POCO|Mi |MIX|Xiaomi|M\d{4}|2\d{3}[A-Z0-9]{3,}|XIG\d{2}\b|A\d{3}XM\b)/i },
   { id: 'pixel', name: 'Google Pixel', match: /^Pixel/i },
-  { id: 'oppo', name: 'Oppo / OnePlus', match: /^(CPH|OnePlus|OPPO|PH[A-Z]\d)/i },
+  { id: 'oppo', name: 'Oppo / OnePlus', match: /^(CPH|OnePlus|OPPO|ONE [AE]\d{4}|A\d{4}$|(GM|HD|IN|KB|LE|MT|NE|AC|BE|DE|DN|EB|GN|IV)\d{4}$|P[A-Z]{2,3}\d{2,3}$|OPG\d{2}\b|A\d{3}OP\b)/i },
   { id: 'vivo', name: 'Vivo', match: /^(V\d{4}|vivo)/i },
   { id: 'realme', name: 'Realme', match: /^RMX/i },
   { id: 'other', name: 'Other Android', match: /.*/ }
