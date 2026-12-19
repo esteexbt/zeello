@@ -5,6 +5,8 @@
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const app = $('#app');
   const BRAND = 'Zeello';
+  // Hashtag for the X challenge. Change it here and every drafted post uses the new one.
+  const SHARE_TAG = '#Zeello';
   const UA = navigator.userAgent;
   let LAP = !(/Android|iPhone|iPod|iPad/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1));
   const b64e = (s) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -39,6 +41,8 @@
   };
   const ic = (n, cls = '') => '<svg class="' + cls + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' + P[n] + '</svg>';
 
+  const tag = (n, attrs, inner) => '<' + n + ' ' + attrs + '>' + inner + '</' + n + '>';
+  const X_LOGO = tag('svg', 'class="x-logo" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"', tag('path', 'd="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"', ''));
   // ---------- State ----------
   const fresh = () => ({ screen: 'home', claim: { platform: '', brand: '', model: '', cpu: '', ram: '', gpu: '' }, device: null, identity: null, auto: {}, manual: {}, imei: '', at: null });
   let state = fresh();
@@ -403,14 +407,15 @@
     const autoRows = TESTS;
     const hints = autoRows.map((t) => state.auto[t[0]] && state.auto[t[0]].hint).filter(Boolean);
 
-    const foot = (c) => SHARED ? '<div class="foot ' + c + '"><button class="btn btn-white" data-act="own">Scan a device yourself</button></div>' : '<div class="foot ' + c + '"><button class="btn btn-white" data-act="share">Share result</button><button class="btn btn-ghost" data-act="restart">Scan another ' + NOUN + '</button></div>';
+    const xBtn = (c) => '<button class="btn btn-white btn-x ' + c + '" data-act="x">' + X_LOGO + 'Share on X</button>';
+    const foot = (c) => SHARED ? '<div class="foot ' + c + '"><button class="btn btn-white" data-act="own">Scan a device yourself</button></div>' : '<div class="foot ' + c + '">' + (c === 'side-foot' ? xBtn('') : '') + '<button class="btn btn-glass" data-act="share">More ways to share</button><button class="btn btn-ghost" data-act="restart">Scan another ' + NOUN + '</button></div>';
     return '<section class="screen report" style="padding-top:36px"><aside class="side">' +
       // Hero
       '<div class="hero">' +
       '<div class="gauge"><svg viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="44"/><circle class="val" cx="50" cy="50" r="44" stroke="' + COLOR[sc.status] + '" stroke-dasharray="' + C + '" stroke-dashoffset="' + C + '" data-off="' + (C * (1 - sc.s / 100)) + '"/></svg><div class="num" data-to="' + sc.s + '">0</div></div>' +
       '<p class="eyebrow">' + dot(sc.status, VERDICT[sc.status][0]) + '</p>' +
       '<h1>' + esc(id.name) + '</h1>' +
-      '<p class="muted">' + VERDICT[sc.status][1] + '</p>' + (SHARED ? '<p class="small shared-note">Shared result · scanned ' + esc(fmtDate(state.at)) + '</p>' : '') + '</div>' + foot('side-foot') + '</aside><div class="main grow">' +
+      '<p class="muted">' + VERDICT[sc.status][1] + '</p>' + (SHARED ? '<p class="small shared-note">Shared result · scanned ' + esc(fmtDate(state.at)) + '</p>' : xBtn('hero-x')) + '</div>' + foot('side-foot') + '</aside><div class="main grow">' +
       // This phone
       sec(LAP ? 'What\'s inside' : '',
         row('Hardware', dot(id.status, id.status === 'good' ? 'Genuine' : id.title)) +
@@ -507,12 +512,58 @@
     return c;
   }
 
-  async function openShare() {
-    const url = shareUrl();
+  // The card is drawn ahead of time so a tap can share it straight away.
+  // Phones only allow sharing right after a tap, and a slow draw can use that up.
+  let cardCache = null;
+  const cardKey = () => JSON.stringify(payload());
+  const cachedCard = () => (cardCache && cardCache.key === cardKey() ? cardCache : null);
+  async function getCard() {
+    const ready = cachedCard(); if (ready) return ready;
+    const key = cardKey();
     const canvas = await drawCard();
     const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
     const file = new File([blob], BRAND.toLowerCase() + '-scan.png', { type: 'image/png' });
-    let canFiles = false; try { canFiles = !!(navigator.canShare && navigator.canShare({ files: [file] })); } catch (e) {}
+    return (cardCache = { key, blob, file });
+  }
+  const canShareFiles = () => { try { return !!(navigator.share && navigator.canShare && navigator.canShare({ files: [new File([''], 'card.png', { type: 'image/png' })] })); } catch (e) { return false; } };
+  const saveCard = (card) => { const u = URL.createObjectURL(card.blob), a = document.createElement('a'); a.href = u; a.download = card.file.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); };
+
+  // The post people see on X. Short link only, so the image does the talking.
+  function postText() {
+    const sc = score(), id = state.identity || {};
+    const name = id.name && id.name !== 'Unknown device' ? id.name : NOUN;
+    const line = { good: 'It looks genuine.', warn: 'It flagged a few things I need to check.', bad: 'It didn\'t pass. Good thing I checked.' }[sc.status];
+    return 'I just checked my ' + name + ' on ' + BRAND + ' and it scored ' + sc.s + '. ' + line +
+      '\n\nCheck if your ' + NOUN + ' is original or fake at ' + location.host + ', then post your result and tag 3 friends.\n\n' + SHARE_TAG;
+  }
+
+  function flash(b, text) {
+    if (b.dataset.busy) return; b.dataset.busy = '1';
+    const html = b.innerHTML; b.textContent = text;
+    setTimeout(() => { b.innerHTML = html; delete b.dataset.busy; }, 3200);
+  }
+
+  async function shareX(b) {
+    const text = postText();
+    // Phones: the share sheet gets the image and the drafted post together. Pick X and both land in the post.
+    if (!LAP && canShareFiles()) {
+      try { const card = await getCard(); await navigator.share({ files: [card.file], text }); }
+      catch (e) { if (!e || e.name !== 'AbortError') openShare(); }
+      return;
+    }
+    // Laptops, or phones that can't share files: save the image and open X with the post drafted.
+    // X can't take an image from a link, so the person attaches the saved image.
+    const card = cachedCard();
+    if (card) saveCard(card);
+    window.open('https://x.com/intent/post?text=' + encodeURIComponent(text), '_blank', 'noopener');
+    if (!card) getCard().then(saveCard).catch(() => {});
+    flash(b, 'Image saved, attach it on X');
+  }
+
+  async function openShare() {
+    const url = shareUrl();
+    const { blob, file } = await getCard();
+    const canFiles = canShareFiles();
     const src = URL.createObjectURL(blob);
     const bg = document.createElement('div'); bg.className = 'sheet-bg share-bg';
     bg.innerHTML = '<div class="sheet share-sheet" role="dialog" aria-label="Share result"><div class="grab"></div>' +
@@ -524,7 +575,7 @@
       const b = e.target.closest('[data-s]');
       if (!b) { if (!e.target.closest('.sheet')) close(); return; }
       if (b.dataset.s === 'img') {
-        if (canFiles) navigator.share({ files: [file], title: BRAND + ' scan', text: url }).catch(() => {});
+        if (canFiles) navigator.share({ files: [file], text: postText() }).catch(() => {});
         else { const a = document.createElement('a'); a.href = src; a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); b.textContent = 'Saved'; }
       } else {
         const done = () => { b.textContent = 'Link copied'; setTimeout(() => { b.textContent = 'Copy link'; }, 1800); };
@@ -659,6 +710,7 @@
     if (state.screen === 'report') {
       if (same) { const v = $('.gauge .val'), n = $('.gauge .num'); if (v) { v.style.transition = 'none'; v.style.strokeDashoffset = v.dataset.off; n.textContent = n.dataset.to; } }
       else animateReport();
+      if (!SHARED) setTimeout(() => { if (state.screen === 'report') getCard().catch(() => {}); }, 900);
     }
   }
 
@@ -681,6 +733,7 @@
     else if (d.act === 'skip-claim') { state.claim = fresh().claim; startScan(); }
     else if (d.act === 'restart') { closeOverlay(); state = fresh(); save(); render(); }
     else if (d.act === 'share') openShare();
+    else if (d.act === 'x') shareX(t);
     else if (d.act === 'own') location.replace(location.pathname);
     else if (d.manual) RUN[d.manual]();
     else if (d.retest) retest(d.retest);

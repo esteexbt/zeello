@@ -317,3 +317,9 @@ button.row .k { color:var(--text); }
 
 .fine { margin: 40px auto 0; max-width: 420px; text-align: center; font-size: 12px; line-height: 1.55; font-weight: 300; color: rgba(245,245,247,.38); }
 .is-lap .report .main .fine { grid-column: 1 / -1; }
+
+/* Share on X */
+.btn .x-logo { width: 16px; height: 16px; flex: none; }
+.hero .hero-x { width: auto; padding: 0 28px; margin-top: 22px; }
+.is-lap .report .hero .hero-x { display: none; }
+.is-lap .report .side-foot .btn-x { width: auto; min-width: 210px; padding: 0 24px; }
