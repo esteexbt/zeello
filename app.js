@@ -92,22 +92,25 @@
   }
 
   const brandOf = (id) => window.ANDROID_BRANDS.find((b) => b.id === id);
+  // Picker value for an iPhone that isn't in Zeello's list yet.
+  const UNLISTED = 'unlisted';
+  // Only say what the browser actually showed. A website can prove an Apple or Android chip,
+  // but not the exact model, so the result says what fits and what to check by hand.
   function identify(claim, d) {
     const r = { status: 'good', name: '', title: '', text: '', updates: null, facts: [] };
-    // What is it really?
-    let iphones = [];
-    let fits = false, sized = () => false;
+    const said = claim.platform === 'ios' && claim.model && claim.model !== UNLISTED ? window.IPHONES.find((p) => p.name === claim.model) : null;
+    const known = !!(said && said.w);
+    let iphones = [], fits = false, sized = () => false;
     if (d.apple && d.iosUA) {
       const ios = d.ios ? (d.iosExact ? d.ios : Math.min(d.ios, 18)) : 0;
       // Every iPhone that could show this screen, with Display Zoom off or on.
-      // Several models share each size, so a website can narrow it down but not prove one model.
-      sized = (p) => { const z = (window.IPHONE_ZOOM || {})[p.w + 'x' + p.h]; return p.dpr === d.dpr && ((p.w === d.w && p.h === d.h) || (!!z && z[0] === d.w && z[1] === d.h)); };
+      sized = (p) => { const z = (window.IPHONE_ZOOM || {})[p.w + 'x' + p.h]; return !!p.w && p.dpr === d.dpr && ((p.w === d.w && p.h === d.h) || (!!z && z[0] === d.w && z[1] === d.h)); };
       iphones = window.IPHONES.filter((p) => sized(p) && (!ios || p.maxIOS >= ios));
-      fits = !!claim.model && iphones.some((p) => p.name === claim.model);
+      fits = known && iphones.includes(said);
       r.name = fits ? claim.model : iphones.length === 1 ? iphones[0].name : 'iPhone';
-      const maxes = (fits ? iphones.filter((p) => p.name === claim.model) : iphones).map((p) => p.maxIOS);
+      const maxes = (fits ? [said] : iphones).map((p) => p.maxIOS);
       if (iphones.length && Math.max(...maxes) < 99) r.updates = { status: 'warn', text: 'No longer updated by Apple (last: iOS ' + Math.max(...maxes) + ')' };
-      else r.updates = { status: 'good', text: 'Still gets Apple updates' };
+      else if (iphones.length) r.updates = { status: 'good', text: 'Still gets Apple updates' };
     } else if (d.androidChip || d.model || /Android/.test(d.ua)) {
       const b = window.ANDROID_BRANDS.find((x) => x.id !== 'other' && d.model && x.match.test(d.model));
       r.name = d.model ? (b && !/^(TECNO|Infinix|itel)/i.test(d.model) ? b.name.split(' ')[0] + ' ' : '') + d.model : 'Android phone';
@@ -121,34 +124,48 @@
     r.facts.push(['Screen', d.w + ' × ' + d.h + ' @' + d.dpr + 'x']);
 
     const set = (status, title, text) => { r.status = status; r.title = title; r.text = text; return r; };
-    // Pretending to be an iPhone?
-    if (d.iosUA && !d.apple && d.renderer) return set('bad', 'Not a real iPhone', 'It says iPhone, but the chip inside is ' + (d.chip || 'not Apple') + '. That is an Android clone.');
-    if (claim.platform === 'ios') {
-      if (!d.apple) return set('bad', 'Not an iPhone', d.chip || !/Android/.test(d.ua) ? 'Real iPhones always have an Apple chip. This one has ' + (d.chip || 'a non-Apple chip') + '. It is a clone.' : 'Real iPhones run iOS, and this one runs Android. It is a clone.');
-      if (claim.model && iphones.length && !fits) {
-        const said = window.IPHONES.find((p) => p.name === claim.model);
-        const why = said && d.iosExact && said.maxIOS < d.ios && sized(said)
+    // Says iPhone, but the browser shows an Android chip.
+    if (d.iosUA && d.androidChip) return set('bad', 'Not a real iPhone', 'It says iPhone, but the chip inside is ' + d.chip + '. Real iPhones only have Apple chips, so this is an Android clone.');
+    if (claim.platform === 'ios' && !d.apple) {
+      if (d.androidChip) return set('bad', 'Not an iPhone', 'Real iPhones only have Apple chips. This one has ' + d.chip + ', so it is a clone.');
+      if (/Android/.test(d.ua)) return set('bad', 'Not an iPhone', 'Real iPhones run iOS, and this one runs Android, so it is a clone.');
+    }
+    if (claim.platform === 'ios' && d.apple && claim.model) {
+      if (known && iphones.length && !fits) {
+        const why = d.iosExact && said.maxIOS < d.ios && sized(said)
           ? 'it runs iOS ' + d.ios + ', which ' + an(claim.model) + ' can\'t run.'
           : 'its screen size doesn\'t fit ' + an(claim.model) + ', even with Display Zoom on.' + (iphones.length <= 3 ? ' It fits ' + iphones.map((p) => p.name).join(' or ') + '.' : '');
-        return set('warn', 'Not ' + an(claim.model), 'It\'s a real iPhone, but ' + why + ' Check the model in Settings › General › About.');
+        return set('warn', 'Doesn\'t match ' + an(claim.model), 'It\'s a real iPhone, but ' + why + ' Check the model in Settings › General › About.');
       }
-      return set('good', 'Real iPhone', fits ? 'Apple chip, screen and system fit ' + an(claim.model) + '. Settings › General › About should show the same model.' : 'Apple chip inside. Confirm the model in Settings › General › About.');
+      const others = iphones.filter((p) => p !== said);
+      const note = fits
+        ? 'Its screen fits ' + an(claim.model) + '. ' + (others.length === 1 ? 'The ' + others[0].name + ' has the same screen, so a website can\'t tell them apart.' : others.length > 1 ? 'Other iPhones, like the ' + others[others.length - 1].name + ', have the same screen, so a website can\'t tell them apart.' : '')
+        : claim.model === UNLISTED ? 'Your model isn\'t in Zeello\'s list yet, so it can\'t check the exact model.'
+        : !known ? 'Zeello doesn\'t know the ' + claim.model + '\'s screen size yet, so it can\'t check the exact model.'
+        : 'Zeello doesn\'t recognise this screen size, so it can\'t check the exact model.';
+      r.facts.push(['Exact model', 'Check in Settings']);
+      return set('good', 'Real iPhone', 'The Apple chip and iOS show it\'s a real iPhone. ' + note + ' Settings › General › About shows the exact model.');
     }
     if (claim.platform === 'android') {
       if (d.apple) return set('bad', 'This is an iPhone', 'The seller said Android, but this device has Apple hardware.');
       const b = brandOf(claim.brand);
-      if (b && b.id !== 'other' && d.model && !b.match.test(d.model)) return set('bad', 'Not ' + an(b.name), 'The phone calls itself ' + d.model + ', which is not ' + an(b.name) + ' model.');
+      if (b && b.id !== 'other' && d.model && !b.match.test(d.model)) {
+        const other = window.ANDROID_BRANDS.find((x) => x.id !== 'other' && x.id !== b.id && x.match.test(d.model));
+        if (other) return set('bad', 'Not ' + an(b.name), 'The phone reports model code ' + d.model + ', which is ' + an(other.name) + ' code, not ' + an(b.name) + ' one.');
+        return set('warn', 'Model code not recognised', 'The phone reports model code ' + d.model + '. Zeello doesn\'t know it as ' + an(b.name) + ' code, so check that Settings › About phone shows the model the seller named.');
+      }
       const f = window.ANDROID_FLAGSHIPS.find((x) => b && x.brand === b.id && claim.model && x.test.test(claim.model));
-      if (f && d.renderer && !f.gpu.test(d.renderer)) return set('bad', 'Wrong chip inside', 'A real ' + f.label + ' uses ' + f.chipText + '. This one has ' + d.chip + '. That points to a clone.');
+      if (f && d.androidChip && !f.gpu.test(d.renderer)) return set('bad', 'Wrong chip inside', 'A real ' + claim.model + ' uses ' + f.chipText + '. This one has ' + d.chip + '. That points to a clone.');
+      if (f && d.androidChip) return set('good', 'Chip matches', 'It has ' + d.chip + ', the kind of chip a real ' + claim.model + ' uses. Clones can copy a model name, so also check Settings › About phone and match the IMEI on the box.');
     }
     // Flagship model code with a budget chip, even without a claim
-    if (/^SM-(S9|F9|F7|N9)/i.test(d.model) && d.renderer && !/Adreno|Xclipse|Mali-G7[78]/i.test(d.renderer)) return set('bad', 'Wrong chip inside', 'It calls itself a Samsung flagship (' + d.model + ') but runs a ' + d.chip + ' chip. Real ones don\'t.');
-    // Some browsers hide the chip and model from websites. That says nothing about the phone, so the verdict waits.
-    if (!d.apple && !d.androidChip && !d.model) return d.brave
+    if (/^SM-(S9|F9|F7|N9)/i.test(d.model) && d.androidChip && !/Adreno|Xclipse|Mali-G7[78]/i.test(d.renderer)) return set('bad', 'Wrong chip inside', 'It calls itself a Samsung flagship (' + d.model + ') but runs a ' + d.chip + ' chip. Real ones don\'t.');
+    // Some browsers hide the chip from websites. That says nothing about the phone, so the verdict waits.
+    if (!d.apple && !d.androidChip) return d.brave
       ? set('na', 'Chip hidden by Brave', 'Brave hides the chip from websites, so Zeello can\'t tell if this phone is original. Tap the Brave icon in the address bar, turn Shields off for this site, then scan again. Or open Zeello in Chrome.')
       : set('na', 'Chip hidden by browser', 'This browser hides the chip from websites, so Zeello can\'t tell if this phone is original. Open Zeello in Chrome on Android or Safari on iPhone and scan again.');
-    if (d.apple) return set('good', 'Real iPhone', 'Apple chip inside, matching an iPhone.');
-    return set('good', 'Hardware looks genuine', 'Model code and chip fit a real phone. Settings › About phone should show ' + (d.model || 'the same model') + '.');
+    if (d.apple) return set('good', 'Real iPhone', 'The Apple chip and iOS show it\'s a real iPhone. A website can\'t tell the exact model, so check Settings › General › About.');
+    return set('good', 'No clone signs found', 'The chip' + (d.model ? ' and model code ' + d.model : '') + ' didn\'t show any sign of a clone. Budget phones and clones can share chips, so also check Settings › About phone and match the IMEI on the box.');
   }
 
   const LAPTOP_CPUS = [
@@ -171,10 +188,12 @@
   function identifyLaptop(claim, d) {
     const os = d.win ? (d.pv == null ? 'Windows' : d.pv >= 13 ? 'Windows 11' : 'Windows 10') : d.mac ? 'macOS' + (d.pv ? ' ' + d.pv : '') : d.cros ? 'ChromeOS' : /Linux/.test(d.ua) ? 'Linux' : 'Unknown';
     const r = { status: 'good', name: d.mac ? (d.mchip ? 'MacBook · ' + d.mchip : 'Mac') : d.cros ? 'Chromebook' : d.win ? 'Windows laptop' : 'Laptop', title: '', text: '', updates: null, facts: [] };
+    // Brave swaps the graphics name for a generic one, and some browsers hide it. Then the hardware numbers can't be trusted either.
+    const masked = d.brave || !d.renderer;
     r.facts = [
-      ['Processor', d.cores ? d.cores + ' threads' : 'Hidden'],
-      ['Graphics', d.gpuName || 'Hidden'],
-      d.mem ? ['Memory', 'About ' + d.mem + ' GB'] : null,
+      ['Processor', d.cores && !d.brave ? d.cores + ' threads' : 'Hidden'],
+      ['Graphics', masked ? 'Hidden' : d.gpuName || 'Hidden'],
+      d.mem && !d.brave ? ['Memory', 'About ' + d.mem + ' GB'] : null,
       ['System', os],
       ['Screen', Math.round(screen.width * d.dpr / 2) * 2 + ' × ' + Math.round(screen.height * d.dpr / 2) * 2],
       d.touch ? ['Touchscreen', 'Yes'] : null
@@ -183,25 +202,32 @@
 
     const issues = [];
     const add = (s, title, text, f) => issues.push({ s, title, text, f });
-    if (!d.renderer) add('warn', 'Couldn\'t read the graphics', 'Open this page in Chrome or Edge for the full scan.');
     const cpu = LAPTOP_CPUS.find((c) => c.id === claim.cpu);
-    if (cpu && cpu.id !== 'other') {
-      if (cpu.brand === 'apple' && !d.mac) add('bad', 'Not a Mac', 'The seller said Apple M chip, but this is a ' + os + ' laptop.', 'System');
-      else if (cpu.brand === 'intel' && d.gpuKind === 'amd-int') add('bad', 'Not an Intel processor', 'Its built-in graphics are AMD Radeon, which means an AMD Ryzen processor is inside.', 'Graphics');
+    if (cpu && cpu.brand === 'apple' && !d.mac) add('bad', 'Not a Mac', 'The seller said Apple M chip, but this is a ' + os + ' laptop.', 'System');
+    if (masked && !issues.length) {
+      r.status = 'na'; r.title = d.brave ? 'Hidden by Brave' : 'Graphics hidden by browser';
+      r.text = d.brave ? 'Brave hides the graphics chip and hardware numbers from websites, so Zeello can\'t check them. Click the Brave icon in the address bar, turn Shields off for this site, then scan again. Or open Zeello in Chrome or Edge.' : 'This browser hides the graphics chip from websites, so Zeello can\'t check the processor or graphics. Open Zeello in Chrome or Edge and scan again.';
+      return r;
+    }
+    if (cpu && cpu.id !== 'other' && !masked) {
+      if (cpu.brand === 'intel' && d.gpuKind === 'amd-int') add('bad', 'Not an Intel processor', 'Its built-in graphics are AMD Radeon, which means an AMD Ryzen processor is inside.', 'Graphics');
       else if (cpu.brand === 'amd' && d.gpuKind === 'intel') add('bad', 'Not an AMD processor', 'Its built-in graphics are Intel, which means an Intel processor is inside.', 'Graphics');
       if (d.cores && d.cores < cpu.bad) add('bad', 'Weaker processor', 'A real ' + cpu.name + ' has at least ' + cpu.bad + ' threads. This one has ' + d.cores + '.', 'Processor');
       else if (d.cores && cpu.warn && d.cores === cpu.warn) add('warn', 'Old ' + cpu.name, 'Only ' + cpu.name + ' chips from 2017 or earlier have ' + d.cores + ' threads. Check the generation below.', 'Processor');
     }
-    if (claim.ram && d.mem) {
+    // Chrome before version 147 never reports more than 8 GB, so 8 can mean "8 or more".
+    const chromeV = +((d.ua.match(/Chrome\/(\d+)/) || [])[1] || 0);
+    const memCapped = d.mem === 8 && chromeV > 0 && chromeV < 147;
+    if (claim.ram && d.mem && !masked && !memCapped) {
       const c = +claim.ram;
       if (c >= d.mem * 4 && d.mem < 8) add('bad', 'Less memory', 'The seller said ' + c + ' GB. This laptop reports about ' + d.mem + ' GB.', 'Memory');
       else if (c >= d.mem * 2) add('warn', 'Memory may be lower', 'The seller said ' + c + ' GB, but it reports about ' + d.mem + ' GB. Check Settings › System › About.', 'Memory');
     }
-    if (claim.gpu === 'nvidia' && d.gpuKind !== 'nvidia') {
+    if (claim.gpu === 'nvidia' && d.gpuKind !== 'nvidia' && !masked) {
       if (d.mac) add('bad', 'No NVIDIA graphics', 'Macs don\'t have NVIDIA graphics.', 'Graphics');
       else add('warn', 'NVIDIA graphics not seen', 'The browser only saw ' + (d.gpuName || 'built-in graphics') + '. Some laptops hide NVIDIA from the browser, so open Device Manager › Display adapters. No NVIDIA there means it isn\'t a gaming laptop.', 'Graphics');
     }
-    if (claim.gpu === 'amd' && d.gpuKind !== 'amd') add('warn', 'Radeon graphics not seen', 'The browser only saw ' + (d.gpuName || 'built-in graphics') + '. Open Device Manager › Display adapters to confirm.', 'Graphics');
+    if (claim.gpu === 'amd' && d.gpuKind !== 'amd' && !masked) add('warn', 'Radeon graphics not seen', 'The browser only saw ' + (d.gpuName || 'built-in graphics') + '. Open Device Manager › Display adapters to confirm.', 'Graphics');
 
     const worst = issues.find((i) => i.s === 'bad') || issues.find((i) => i.s === 'warn');
     if (worst) {
@@ -209,7 +235,7 @@
       r.text = issues.map((i) => i.text).join(' ');
       for (const i of issues) { const f = r.facts.find((x) => x[0] === i.f); if (f && f[2] !== 'bad') f[2] = i.s; }
     }
-    else if (claim.cpu || claim.ram || claim.gpu) { r.title = 'Matches the seller'; r.text = 'What the seller told you fits what\'s inside.'; }
+    else if (claim.cpu || claim.ram || claim.gpu) { r.title = 'No mismatches found'; r.text = 'Nothing Zeello could check goes against what the seller said. A website can\'t see the exact processor or the storage, so check those below.'; }
     else { r.title = 'Here\'s what\'s inside'; r.text = 'Compare these with what the seller told you.'; }
     return r;
   }
@@ -359,7 +385,7 @@
       const cpu = LAPTOP_CPUS.find((x) => x.id === c.cpu), ram = LAPTOP_RAM.find((x) => x[0] === c.ram), gpu = LAPTOP_GPU.find((x) => x[0] === c.gpu);
       field = pick('cpu', cpu ? cpu.name : 'Processor', !cpu) + '<div style="height:10px"></div>' + pick('ram', ram ? ram[1] : 'Memory (RAM)', !ram) + '<div style="height:10px"></div>' + pick('gpu', gpu ? gpu[1] : 'Graphics', !gpu);
     }
-    if (c.platform === 'ios') field = pick('model', c.model || 'Which iPhone?', !c.model);
+    if (c.platform === 'ios') field = pick('model', c.model === UNLISTED ? 'My model isn\'t listed' : c.model || 'Which iPhone?', !c.model);
     if (c.platform === 'android') { const b = brandOf(c.brand); field = pick('brand', b ? b.name : 'Brand', !b) + '<div style="height:10px"></div><input id="model" class="input" placeholder="Model, e.g. Galaxy S24 Ultra" value="' + esc(c.model) + '" autocomplete="off">'; }
     return '<section class="screen"><div class="grow claim-top" style="padding-top:72px">' +
       '<p class="label">Optional</p><div style="height:10px"></div><h1>What is the seller calling it?</h1>' +
@@ -402,6 +428,8 @@
   }
   const needText = (need) => { const w = need.map((n) => n === 'mic' ? 'microphone' : n === 'motion' ? 'motion sensor' : n); return w.length > 1 ? w.slice(0, -1).join(', ') + ' and ' + w[w.length - 1] : w[0]; };
   const VERDICT = { good: ['Looks genuine', 'Do the checks below before paying.'], warn: ['Be careful', 'Some things need answers before you pay.'], bad: ['Don\'t pay', 'This ' + NOUN + ' isn\'t what it claims to be, or has a serious fault.'] };
+  // "Looks genuine" only when Zeello saw a real iPhone or Mac. Otherwise it can only say nothing looked wrong.
+  const verdict = (st) => st === 'good' && !/^(iPhone|Mac)/.test((state.identity && state.identity.name) || '') ? ['No red flags found', 'Zeello found nothing wrong. Do the checks below before you pay.'] : VERDICT[st];
   const COLOR = { good: '#4ade80', warn: '#fbbf24', bad: '#f87171' };
 
   function mustDo() {
@@ -463,12 +491,12 @@
             : '<p class="muted">Zeello needs ' + needText(sc.need) + ' access to finish. Without it, the score wouldn\'t be accurate.</p>' +
               (SHARED ? '' : '<button class="btn btn-white hero-allow" data-act="allow">Allow access and finish</button>'))
         : '<div class="gauge"><svg viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="44"/><circle class="val" cx="50" cy="50" r="44" stroke="' + COLOR[sc.status] + '" stroke-dasharray="' + C + '" stroke-dashoffset="' + C + '" data-off="' + (C * (1 - sc.s / 100)) + '"/></svg><div class="num" data-to="' + sc.s + '">0</div></div>' +
-          '<p class="eyebrow">' + dot(sc.status, VERDICT[sc.status][0]) + '</p>' +
+          '<p class="eyebrow">' + dot(sc.status, verdict(sc.status)[0]) + '</p>' +
           '<h1>' + esc(id.name) + '</h1>' +
-          '<p class="muted">' + VERDICT[sc.status][1] + '</p>') + (SHARED ? '<p class="small shared-note">Shared result · scanned ' + esc(fmtDate(state.at)) + '</p>' : '') + '</div>' + foot('side-foot') + '</aside><div class="main grow">' +
+          '<p class="muted">' + verdict(sc.status)[1] + '</p>') + (SHARED ? '<p class="small shared-note">Shared result · scanned ' + esc(fmtDate(state.at)) + '</p>' : '') + '</div>' + foot('side-foot') + '</aside><div class="main grow">' +
       // This phone
       sec(LAP ? 'What\'s inside' : '',
-        row('Hardware', dot(id.status, id.status === 'good' ? 'Genuine' : id.title)) +
+        row('Hardware', dot(id.status, id.title === 'Here\'s what\'s inside' ? 'No problems seen' : id.title)) +
         id.facts.map((f) => row(esc(f[0]), f[2] ? dot(f[2], f[1]) : esc(f[1]))).join('') +
         (id.updates ? row('Updates', dot(id.updates.status, id.updates.text)) : '') +
         (state.auto.battery ? row('Battery', esc(state.auto.battery.text)) : ''),
@@ -490,7 +518,7 @@
   };
 
   const luhn = (s) => { if (!/^\d{15}$/.test(s)) return false; let t = 0; for (let i = 0; i < 15; i++) { let n = +s[14 - i]; if (i % 2) { n *= 2; if (n > 9) n -= 9; } t += n; } return t % 10 === 0; };
-  const imeiRes = () => state.imei.length < 15 ? '' : luhn(state.imei) ? '<span class="st good">Real IMEI format. Now match it on the box.</span>' : '<span class="st bad">Not a real IMEI. Someone may have changed it.</span>';
+  const imeiRes = () => state.imei.length < 15 ? '' : luhn(state.imei) ? '<span class="st good">Real IMEI format. Now match it on the box.</span>' : '<span class="st bad">Not a valid IMEI. Check you typed it right. If you did, someone may have changed it.</span>';
 
   function animateReport() {
     const v = $('.gauge .val'), n = $('.gauge .num');
@@ -539,14 +567,14 @@
     x.strokeStyle = col; x.beginPath(); x.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * sc.s / 100); x.stroke();
     x.fillStyle = '#f5f5f7'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = F(300, 116); x.fillText(String(sc.s), cx, cy + 4);
     x.textBaseline = 'alphabetic';
-    x.fillStyle = col; x.font = F(400, 36); x.fillText(VERDICT[sc.status][0], cx, 572);
+    x.fillStyle = col; x.font = F(400, 36); x.fillText(verdict(sc.status)[0], cx, 572);
     let size = 82; x.font = F(300, size);
     while (x.measureText(id.name || '').width > W - 144 && size > 40) { size -= 4; x.font = F(300, size); }
     x.fillStyle = '#f5f5f7'; x.fillText(id.name || '', cx, 670);
 
     const tests = TESTS
       .filter((t) => state.auto[t[0]]).map((t) => [t[1], state.auto[t[0]].text, state.auto[t[0]].status === 'good' ? '' : state.auto[t[0]].status]);
-    const rows = [['Hardware', id.status === 'good' ? 'Genuine' : id.title, id.status === 'good' ? '' : id.status], ...(id.facts || []).slice(0, Math.max(2, 6 - tests.length)).map((f) => [f[0], f[1], f[2] || '']), ...tests].slice(0, 7);
+    const rows = [['Hardware', id.title === 'Here\'s what\'s inside' ? 'No problems seen' : id.title, id.status === 'good' ? '' : id.status], ...(id.facts || []).slice(0, Math.max(2, 6 - tests.length)).map((f) => [f[0], f[1], f[2] || '']), ...tests].slice(0, 7);
     const L = 72, RR = W - 72, rh = 64; let y = 750;
     x.lineWidth = 1.5; x.strokeStyle = 'rgba(255,255,255,0.08)';
     rows.forEach((r, i) => {
@@ -581,7 +609,7 @@
   function postText() {
     const sc = score(), id = state.identity || {};
     const name = id.name && id.name !== 'Unknown device' ? id.name : NOUN;
-    const line = { good: 'It looks genuine.', warn: 'It flagged a few things I need to check.', bad: 'It didn\'t pass. Good thing I checked.' }[sc.status];
+    const line = { good: verdict('good')[0] === 'Looks genuine' ? 'It looks genuine.' : 'It found no red flags.', warn: 'It flagged a few things I need to check.', bad: 'It didn\'t pass. Good thing I checked.' }[sc.status];
     return 'I just checked my ' + name + ' on ' + BRAND + ' and it scored ' + sc.s + '. ' + line +
       '\n\nCheck if your ' + NOUN + ' is original or fake at ' + location.host + '.\n\n' + SHARE_TAG;
   }
@@ -746,7 +774,7 @@
   // ---------- Picker sheet ----------
   const SHEETS = {
     brand: ['Brand', () => window.ANDROID_BRANDS.map((b) => [b.id, b.name])],
-    model: ['Which iPhone?', () => window.IPHONES.slice().reverse().map((p) => [p.name, p.name])],
+    model: ['Which iPhone?', () => [[UNLISTED, 'My model isn\'t listed']].concat(window.IPHONES.slice().reverse().map((p) => [p.name, p.name]))],
     cpu: ['Processor', () => LAPTOP_CPUS.map((c) => [c.id, c.name])],
     ram: ['Memory (RAM)', () => LAPTOP_RAM],
     gpu: ['Graphics', () => LAPTOP_GPU]

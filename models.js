@@ -45,7 +45,12 @@ window.IPHONES = [
   { name: 'iPhone 17', w: 402, h: 874, dpr: 3, maxIOS: 99 },
   { name: 'iPhone Air', w: 420, h: 912, dpr: 3, maxIOS: 99 },
   { name: 'iPhone 17 Pro', w: 402, h: 874, dpr: 3, maxIOS: 99 },
-  { name: 'iPhone 17 Pro Max', w: 440, h: 956, dpr: 3, maxIOS: 99 }
+  { name: 'iPhone 17 Pro Max', w: 440, h: 956, dpr: 3, maxIOS: 99 },
+  { name: 'iPhone 17e', w: 390, h: 844, dpr: 3, maxIOS: 99 },
+  { name: 'iPhone 18 Pro', w: 402, h: 874, dpr: 3, maxIOS: 99 },
+  { name: 'iPhone 18 Pro Max', w: 440, h: 956, dpr: 3, maxIOS: 99 },
+  // Apple lists the Duo's pixels but not the screen size a website sees, so Zeello can't check its screen yet.
+  { name: 'iPhone Duo', w: 0, h: 0, dpr: 3, maxIOS: 99 }
 ];
 
 // With Display Zoom set to Larger Text, an iPhone reports a smaller screen.
