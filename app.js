@@ -77,6 +77,7 @@
     d.androidChip = /Mali|Adreno|PowerVR|Xclipse|IMG|Immortalis|Maleoon/i.test(d.renderer);
     d.chip = ((d.renderer.match(/(Mali-[A-Z0-9]+( MC\d+)?|Adreno[^,)]*|Xclipse[^,)]*|PowerVR[^,)]*|Immortalis-[A-Z0-9]+( MC\d+)?|Maleoon[^,)]*|Apple GPU)/i) || [''])[0] || '').trim();
     d.touch = navigator.maxTouchPoints > 0;
+    d.brave = !!navigator.brave;
     d.cores = navigator.hardwareConcurrency || null;
     d.mem = navigator.deviceMemory || null;
     d.pv = d.platformVersion ? parseInt(d.platformVersion, 10) : null;
@@ -107,7 +108,7 @@
       const maxes = (fits ? iphones.filter((p) => p.name === claim.model) : iphones).map((p) => p.maxIOS);
       if (iphones.length && Math.max(...maxes) < 99) r.updates = { status: 'warn', text: 'No longer updated by Apple (last: iOS ' + Math.max(...maxes) + ')' };
       else r.updates = { status: 'good', text: 'Still gets Apple updates' };
-    } else if (d.androidChip || d.model) {
+    } else if (d.androidChip || d.model || /Android/.test(d.ua)) {
       const b = window.ANDROID_BRANDS.find((x) => x.id !== 'other' && d.model && x.match.test(d.model));
       r.name = d.model ? (b && !/^(TECNO|Infinix|itel)/i.test(d.model) ? b.name.split(' ')[0] + ' ' : '') + d.model : 'Android phone';
       if (d.androidMajor) r.updates = d.androidMajor < 13 ? { status: 'warn', text: 'Android ' + d.androidMajor + ' · likely no security updates' } : { status: 'good', text: 'Android ' + d.androidMajor };
@@ -123,7 +124,7 @@
     // Pretending to be an iPhone?
     if (d.iosUA && !d.apple && d.renderer) return set('bad', 'Not a real iPhone', 'It says iPhone, but the chip inside is ' + (d.chip || 'not Apple') + '. That is an Android clone.');
     if (claim.platform === 'ios') {
-      if (!d.apple) return set('bad', 'Not an iPhone', 'Real iPhones always have an Apple chip. This one has ' + (d.chip || 'a non-Apple chip') + '. It is a clone.');
+      if (!d.apple) return set('bad', 'Not an iPhone', d.chip || !/Android/.test(d.ua) ? 'Real iPhones always have an Apple chip. This one has ' + (d.chip || 'a non-Apple chip') + '. It is a clone.' : 'Real iPhones run iOS, and this one runs Android. It is a clone.');
       if (claim.model && iphones.length && !fits) {
         const said = window.IPHONES.find((p) => p.name === claim.model);
         const why = said && d.iosExact && said.maxIOS < d.ios && sized(said)
@@ -142,7 +143,10 @@
     }
     // Flagship model code with a budget chip, even without a claim
     if (/^SM-(S9|F9|F7|N9)/i.test(d.model) && d.renderer && !/Adreno|Xclipse|Mali-G7[78]/i.test(d.renderer)) return set('bad', 'Wrong chip inside', 'It calls itself a Samsung flagship (' + d.model + ') but runs a ' + d.chip + ' chip. Real ones don\'t.');
-    if (!d.apple && !d.androidChip && !d.model) return set('warn', 'Couldn\'t read the chip', 'Open this page in Safari on iPhone or Chrome on Android for the full scan.');
+    // Some browsers hide the chip and model from websites. That says nothing about the phone, so the verdict waits.
+    if (!d.apple && !d.androidChip && !d.model) return d.brave
+      ? set('na', 'Chip hidden by Brave', 'Brave hides the chip from websites, so Zeello can\'t tell if this phone is original. Tap the Brave icon in the address bar, turn Shields off for this site, then scan again. Or open Zeello in Chrome.')
+      : set('na', 'Chip hidden by browser', 'This browser hides the chip from websites, so Zeello can\'t tell if this phone is original. Open Zeello in Chrome on Android or Safari on iPhone and scan again.');
     if (d.apple) return set('good', 'Real iPhone', 'Apple chip inside, matching an iPhone.');
     return set('good', 'Hardware looks genuine', 'Model code and chip fit a real phone. Settings › About phone should show ' + (d.model || 'the same model') + '.');
   }
@@ -394,7 +398,7 @@
     const status = id.status === 'bad' ? 'bad' : s >= 80 ? 'good' : s >= 55 ? 'warn' : 'bad';
     // Tests the person didn't allow. A clone still gets "Don't pay"; otherwise the verdict waits.
     const need = TESTS.map((t) => state.auto[t[0]]).filter((r) => r && r.status === 'na').map((r) => r.need);
-    return { s, status, held: need.length > 0 && status !== 'bad', need: ['camera', 'mic', 'motion'].filter((n) => need.includes(n)) };
+    return { s, status, held: (need.length > 0 || id.status === 'na') && status !== 'bad', need: ['camera', 'mic', 'motion'].filter((n) => need.includes(n)) };
   }
   const needText = (need) => { const w = need.map((n) => n === 'mic' ? 'microphone' : n === 'motion' ? 'motion sensor' : n); return w.length > 1 ? w.slice(0, -1).join(', ') + ' and ' + w[w.length - 1] : w[0]; };
   const VERDICT = { good: ['Looks genuine', 'Do the checks below before paying.'], warn: ['Be careful', 'Some things need answers before you pay.'], bad: ['Don\'t pay', 'This ' + NOUN + ' isn\'t what it claims to be, or has a serious fault.'] };
@@ -453,8 +457,11 @@
         ? '<div class="gauge"><svg viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="44"/></svg><div class="num">–</div></div>' +
           '<p class="eyebrow">' + dot('na', 'Not finished') + '</p>' +
           '<h1>' + esc(id.name) + '</h1>' +
-          '<p class="muted">Zeello needs ' + needText(sc.need) + ' access to finish. Without it, the score wouldn\'t be accurate.</p>' +
-          (SHARED ? '' : '<button class="btn btn-white hero-allow" data-act="allow">Allow access and finish</button>')
+          (id.status === 'na'
+            ? '<p class="muted">' + esc(id.text) + (sc.need.length ? ' Allow ' + needText(sc.need) + ' when asked.' : '') + '</p>' +
+              (SHARED || !(state.device && state.device.brave) ? '' : '<button class="btn btn-white hero-allow" data-act="rescan">Scan again</button>')
+            : '<p class="muted">Zeello needs ' + needText(sc.need) + ' access to finish. Without it, the score wouldn\'t be accurate.</p>' +
+              (SHARED ? '' : '<button class="btn btn-white hero-allow" data-act="allow">Allow access and finish</button>'))
         : '<div class="gauge"><svg viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="44"/><circle class="val" cx="50" cy="50" r="44" stroke="' + COLOR[sc.status] + '" stroke-dasharray="' + C + '" stroke-dashoffset="' + C + '" data-off="' + (C * (1 - sc.s / 100)) + '"/></svg><div class="num" data-to="' + sc.s + '">0</div></div>' +
           '<p class="eyebrow">' + dot(sc.status, VERDICT[sc.status][0]) + '</p>' +
           '<h1>' + esc(id.name) + '</h1>' +
@@ -701,12 +708,34 @@
     save(); if (!quiet) render();
   }
   // Ask again for every test that was blocked, then show the finished result.
+  // If the browser still says no, it has blocked the site and won't ask again, so show how to unblock it.
   async function allowAndFinish(btn) {
     const ids = TESTS.map((t) => t[0]).filter((k) => state.auto[k] && state.auto[k].status === 'na');
     const ask = ids.includes('motion') ? askMotion() : null;
-    if (btn) { btn.disabled = true; btn.textContent = 'Testing…'; }
+    const again = !!(btn && btn.closest && btn.closest('.overlay'));
+    if (btn) { btn.disabled = true; btn.textContent = 'Asking…'; }
     for (const id of ids) await retest(id, ask, true);
-    render();
+    const still = ids.filter((k) => state.auto[k] && state.auto[k].status === 'na').map((k) => state.auto[k].need);
+    closeOverlay(); render();
+    if (still.length) unblockSheet(['camera', 'mic', 'motion'].filter((n) => still.includes(n)), again);
+  }
+  function unblockSheet(need, again) {
+    const d = state.device || {}, ua = d.ua || UA;
+    const names = need.map((n) => n === 'mic' ? 'Microphone' : n === 'motion' ? 'Motion sensors' : 'Camera');
+    const list = names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0];
+    const safari = /iPhone|iPad|iPod/.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
+    const mac = /Macintosh/.test(ua) && !/Chrome|Firefox/.test(ua);
+    let browser = 'Your browser', steps;
+    if (!canMedia() && need.some((n) => n !== 'motion')) steps = ['Copy this page’s address: ' + location.host + '.', 'Open it in Chrome or Safari, not inside another app.', 'Scan again and tap Allow when asked.'];
+    else if (safari) { browser = 'Safari'; steps = ['Tap aA in the address bar, then Website Settings.', 'Set Camera and Microphone to Allow.'].concat(need.includes('motion') ? ['If the motion sensor still won’t start, open Zeello in a new tab.'] : []); }
+    else if (mac) { browser = 'Safari'; steps = ['Open Safari › Settings › Websites.', 'Set Camera and Microphone to Allow for ' + location.host + '.']; }
+    else if (d.brave && /Android/.test(ua)) { browser = 'Brave'; steps = ['Tap ⋮ in Brave, then Settings › Site settings.', 'Open ' + list + ' one by one and allow ' + location.host + '.']; }
+    else if (/Chrome\//.test(ua) && !/SamsungBrowser|Firefox/.test(ua)) { browser = d.brave ? 'Brave' : 'Your browser'; steps = [(LAP ? 'Click' : 'Tap') + ' the icon to the left of the web address.', 'Under Permissions, allow ' + list + '.']; }
+    else steps = ['Open your browser’s site settings for ' + location.host + '.', 'Allow ' + list + '.'];
+    steps.push((LAP ? 'Click' : 'Tap') + ' Try again. If nothing changes, reload the page. Your result stays.');
+    overlay('<div class="ov-body"><h1>' + (again ? 'Still blocked' : 'Turn access back on') + '</h1><p class="muted">' + browser + ' has blocked ' + list.toLowerCase() + ' for this site, so it won’t ask again.</p>' +
+      '<div class="rows">' + steps.map((s, i) => '<div class="row todo"><span class="n">' + (i + 1) + '</span><div style="flex:1"><div class="t">' + esc(s) + '</div></div></div>').join('') + '</div></div>' +
+      '<div class="ov-foot"><button class="btn btn-white" data-act="allow">Try again</button><button class="btn btn-ghost" data-m="unblock:close">Not now</button></div>');
   }
   async function askMotion() {
     try { if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') return await DeviceOrientationEvent.requestPermission(); } catch (e) {}
@@ -776,6 +805,7 @@
     else if (d.act === 'x') openShare('x');
     else if (d.act === 'own') location.replace(location.pathname);
     else if (d.act === 'allow') allowAndFinish(t);
+    else if (d.act === 'rescan') startScan();
     else if (d.manual) RUN[d.manual]();
     else if (d.retest) retest(d.retest);
     else if (d.m) { const [id, v] = d.m.split(':'); if (v === 'close') { closeOverlay(); render(); } else setManual(id, v); }
