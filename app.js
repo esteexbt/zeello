@@ -401,21 +401,21 @@
     const sc = score();
     const C = 2 * Math.PI * 44;
     const dot = (status, text) => '<span class="st ' + (status || '') + '">' + esc(text) + '</span>';
-    const sec = (h, rows, foot) => '<div class="sec">' + (h ? '<p class="sec-h">' + h + '</p>' : '') + '<div class="rows">' + rows + '</div>' + (foot ? '<p class="sec-f">' + foot + '</p>' : '') + '</div>';
+    const sec = (h, rows, foot, top = '') => '<div class="sec">' + top + (h ? '<p class="sec-h">' + h + '</p>' : '') + '<div class="rows">' + rows + '</div>' + (foot ? '<p class="sec-f">' + foot + '</p>' : '') + '</div>';
     const row = (k, v, extra = '') => '<div class="row"' + extra + '><span class="k">' + k + '</span><span class="v">' + v + '</span></div>';
 
     const autoRows = TESTS;
     const hints = autoRows.map((t) => state.auto[t[0]] && state.auto[t[0]].hint).filter(Boolean);
 
-    const xBtn = (c) => '<button class="btn btn-white btn-x ' + c + '" data-act="x">' + X_LOGO + 'Share on X</button>';
-    const foot = (c) => SHARED ? '<div class="foot ' + c + '"><button class="btn btn-white" data-act="own">Scan a device yourself</button></div>' : '<div class="foot ' + c + '">' + (c === 'side-foot' ? xBtn('') : '') + '<button class="btn btn-glass" data-act="share">More ways to share</button><button class="btn btn-ghost" data-act="restart">Scan another ' + NOUN + '</button></div>';
+    const shareRow = '<div class="share-row"><button class="btn btn-white btn-x" data-act="x">' + X_LOGO + 'Share on X</button><button class="btn btn-glass" data-act="share">More ways to share</button></div><p class="small x-note" hidden>Your result image is saved. Attach it to your post on X.</p>';
+    const foot = (c) => SHARED ? '<div class="foot ' + c + '"><button class="btn btn-white" data-act="own">Scan a device yourself</button></div>' : '<div class="foot ' + c + '"><button class="btn btn-glass" data-act="restart">Scan another ' + NOUN + '</button></div>';
     return '<section class="screen report" style="padding-top:36px"><aside class="side">' +
       // Hero
       '<div class="hero">' +
       '<div class="gauge"><svg viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="44"/><circle class="val" cx="50" cy="50" r="44" stroke="' + COLOR[sc.status] + '" stroke-dasharray="' + C + '" stroke-dashoffset="' + C + '" data-off="' + (C * (1 - sc.s / 100)) + '"/></svg><div class="num" data-to="' + sc.s + '">0</div></div>' +
       '<p class="eyebrow">' + dot(sc.status, VERDICT[sc.status][0]) + '</p>' +
       '<h1>' + esc(id.name) + '</h1>' +
-      '<p class="muted">' + VERDICT[sc.status][1] + '</p>' + (SHARED ? '<p class="small shared-note">Shared result · scanned ' + esc(fmtDate(state.at)) + '</p>' : xBtn('hero-x')) + '</div>' + foot('side-foot') + '</aside><div class="main grow">' +
+      '<p class="muted">' + VERDICT[sc.status][1] + '</p>' + (SHARED ? '<p class="small shared-note">Shared result · scanned ' + esc(fmtDate(state.at)) + '</p>' : '') + '</div>' + foot('side-foot') + '</aside><div class="main grow">' +
       // This phone
       sec(LAP ? 'What\'s inside' : '',
         row('Hardware', dot(id.status, id.status === 'good' ? 'Genuine' : id.title)) +
@@ -434,7 +434,7 @@
       (SHARED ? '' : sec('Before you pay',
         mustDo().map((m, i) => '<div class="row todo"><span class="n">' + (i + 1) + '</span><div style="flex:1"><div class="t">' + m[0] + '</div><div class="h">' + m[1] + '</div>' +
           (m[2] === 'imei' ? '<input id="imei" class="input" inputmode="numeric" maxlength="15" placeholder="Type it here to check it" value="' + esc(state.imei) + '" style="margin-top:12px;height:44px;font-size:15px"><div id="imei-res" class="small" style="margin-top:8px">' + imeiRes() + '</div>' : '') +
-          '</div></div>').join(''))) +
+          '</div></div>').join(''), '', shareRow)) +
       '<p class="fine">Zeello gives guidance, not a guarantee. It can\'t see everything, so always do the checks above before you pay. Everything ran on this device and nothing was uploaded. Zeello isn\'t affiliated with any brand named here.</p>' +
       '</div>' + foot('end-foot') + '</section>';
   };
@@ -537,27 +537,14 @@
       '\n\nCheck if your ' + NOUN + ' is original or fake at ' + location.host + ', then post your result and tag 3 friends.\n\n' + SHARE_TAG;
   }
 
-  function flash(b, text) {
-    if (b.dataset.busy) return; b.dataset.busy = '1';
-    const html = b.innerHTML; b.textContent = text;
-    setTimeout(() => { b.innerHTML = html; delete b.dataset.busy; }, 3200);
-  }
-
-  async function shareX(b) {
-    const text = postText();
-    // Phones: the share sheet gets the image and the drafted post together. Pick X and both land in the post.
-    if (!LAP && canShareFiles()) {
-      try { const card = await getCard(); await navigator.share({ files: [card.file], text }); }
-      catch (e) { if (!e || e.name !== 'AbortError') openShare(); }
-      return;
-    }
-    // Laptops, or phones that can't share files: save the image and open X with the post drafted.
-    // X can't take an image from a link, so the person attaches the saved image.
+  // Save the result image, then open X with the post already written.
+  // X doesn't let a website attach an image to a post, so the person adds the saved image.
+  function shareX() {
     const card = cachedCard();
     if (card) saveCard(card);
-    window.open('https://x.com/intent/post?text=' + encodeURIComponent(text), '_blank', 'noopener');
-    if (!card) getCard().then(saveCard).catch(() => {});
-    flash(b, 'Image saved, attach it on X');
+    else getCard().then(saveCard).catch(() => {});
+    window.open('https://x.com/intent/post?text=' + encodeURIComponent(postText()), '_blank', 'noopener');
+    const note = $('.x-note'); if (note) note.hidden = false;
   }
 
   async function openShare() {
@@ -733,7 +720,7 @@
     else if (d.act === 'skip-claim') { state.claim = fresh().claim; startScan(); }
     else if (d.act === 'restart') { closeOverlay(); state = fresh(); save(); render(); }
     else if (d.act === 'share') openShare();
-    else if (d.act === 'x') shareX(t);
+    else if (d.act === 'x') shareX();
     else if (d.act === 'own') location.replace(location.pathname);
     else if (d.manual) RUN[d.manual]();
     else if (d.retest) retest(d.retest);
