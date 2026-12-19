@@ -322,5 +322,8 @@ button.row .k { color:var(--text); }
 .btn .x-logo { width: 16px; height: 16px; flex: none; }
 /* Phones: one button per line so labels never touch the edges. Laptops: side by side. */
 .share-row { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 34px; }
+.st.na, .row .v .st.na, .hero .eyebrow .st.na { color: var(--text-2); }
+.hero .hero-allow { margin-top: 22px; padding: 0 22px; white-space: nowrap; }
+.is-lap .report .hero .hero-allow { width: auto; min-width: 260px; }
 .share-row .btn, .share-actions .btn { padding: 0 22px; white-space: nowrap; }
 .is-lap .report .share-row { grid-template-columns: 1fr 1fr; max-width: 520px; margin-left: auto; margin-right: auto; }

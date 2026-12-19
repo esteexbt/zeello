@@ -48,6 +48,14 @@ window.IPHONES = [
   { name: 'iPhone 17 Pro Max', w: 440, h: 956, dpr: 3, maxIOS: 99 }
 ];
 
+// With Display Zoom set to Larger Text, an iPhone reports a smaller screen.
+// Normal size (points) -> the size it reports when zoomed. Same @2x or @3x.
+window.IPHONE_ZOOM = {
+  '375x667': [320, 568], '414x736': [375, 667], '375x812': [320, 693], '414x896': [375, 812],
+  '390x844': [320, 693], '428x926': [375, 812], '393x852': [320, 693], '430x932': [375, 812],
+  '402x874': [320, 693], '420x912': [375, 812], '440x956': [375, 812]
+};
+
 // Android brands: how the real model code usually starts when Chrome reports it.
 window.ANDROID_BRANDS = [
   { id: 'samsung', name: 'Samsung', match: /^(SAMSUNG-)?(SM-|GT-|SGH-|SCH-|SPH-|SHV-|SHW-|SC-\d{2}[A-Z]\b|SC[GVL]\d{2}\b)/i },

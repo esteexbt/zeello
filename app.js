@@ -3,6 +3,7 @@
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const an = (w) => (/^[aeiou]/i.test(w) ? 'an ' : 'a ') + w;
   const app = $('#app');
   const BRAND = 'Zeello';
   // Hashtag for the X challenge. Change it here and every drafted post uses the new one.
@@ -66,6 +67,9 @@
     try { if (navigator.userAgentData) { const h = await navigator.userAgentData.getHighEntropyValues(['model', 'platformVersion']); d.model = h.model || ''; d.platform = navigator.userAgentData.platform || ''; d.platformVersion = h.platformVersion || ''; } } catch (e) {}
     d.iosUA = /iPhone|iPad|iPod/.test(d.ua);
     const m = d.ua.match(/OS (\d+)_/); d.ios = d.iosUA && m ? +m[1] : null;
+    // Safari 26 and newer keep saying iOS 18 in the user agent. Its Version/ number is the real iOS version.
+    const sv = d.ua.match(/Version\/(\d+)/);
+    if (d.ios && sv && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(d.ua)) { d.ios = Math.max(d.ios, +sv[1]); d.iosExact = true; }
     if (!d.platform) d.platform = d.iosUA ? 'iOS' : /Android/.test(d.ua) ? 'Android' : '';
     d.androidMajor = d.platform === 'Android' && d.platformVersion ? +d.platformVersion.split('.')[0] : null;
     d.w = Math.min(screen.width, screen.height); d.h = Math.max(screen.width, screen.height); d.dpr = devicePixelRatio || 1;
@@ -91,11 +95,16 @@
     const r = { status: 'good', name: '', title: '', text: '', updates: null, facts: [] };
     // What is it really?
     let iphones = [];
+    let fits = false, sized = () => false;
     if (d.apple && d.iosUA) {
-      const ios = d.ios ? Math.min(d.ios, 18) : 0;
-      iphones = window.IPHONES.filter((p) => p.w === d.w && p.h === d.h && p.dpr === d.dpr && (!ios || p.maxIOS >= ios));
-      r.name = iphones.length === 1 ? iphones[0].name : iphones.length ? iphones.map((p) => p.name.replace('iPhone ', '')).slice(0, 3).join(' / ').replace(/^/, 'iPhone ') : 'iPhone';
-      const maxes = iphones.map((p) => p.maxIOS);
+      const ios = d.ios ? (d.iosExact ? d.ios : Math.min(d.ios, 18)) : 0;
+      // Every iPhone that could show this screen, with Display Zoom off or on.
+      // Several models share each size, so a website can narrow it down but not prove one model.
+      sized = (p) => { const z = (window.IPHONE_ZOOM || {})[p.w + 'x' + p.h]; return p.dpr === d.dpr && ((p.w === d.w && p.h === d.h) || (!!z && z[0] === d.w && z[1] === d.h)); };
+      iphones = window.IPHONES.filter((p) => sized(p) && (!ios || p.maxIOS >= ios));
+      fits = !!claim.model && iphones.some((p) => p.name === claim.model);
+      r.name = fits ? claim.model : iphones.length === 1 ? iphones[0].name : 'iPhone';
+      const maxes = (fits ? iphones.filter((p) => p.name === claim.model) : iphones).map((p) => p.maxIOS);
       if (iphones.length && Math.max(...maxes) < 99) r.updates = { status: 'warn', text: 'No longer updated by Apple (last: iOS ' + Math.max(...maxes) + ')' };
       else r.updates = { status: 'good', text: 'Still gets Apple updates' };
     } else if (d.androidChip || d.model) {
@@ -107,7 +116,7 @@
     }
     r.facts.push(['Chip', d.chip || 'Hidden']);
     if (d.model) r.facts.push(['Model code', d.model]);
-    r.facts.push(['System', d.ios ? 'iOS ' + d.ios + (d.ios >= 18 ? '+' : '') : d.platform ? d.platform + (d.androidMajor ? ' ' + d.androidMajor : '') : 'Unknown']);
+    r.facts.push(['System', d.ios ? 'iOS ' + d.ios + (!d.iosExact && d.ios >= 18 ? '+' : '') : d.platform ? d.platform + (d.androidMajor ? ' ' + d.androidMajor : '') : 'Unknown']);
     r.facts.push(['Screen', d.w + ' × ' + d.h + ' @' + d.dpr + 'x']);
 
     const set = (status, title, text) => { r.status = status; r.title = title; r.text = text; return r; };
@@ -115,13 +124,19 @@
     if (d.iosUA && !d.apple && d.renderer) return set('bad', 'Not a real iPhone', 'It says iPhone, but the chip inside is ' + (d.chip || 'not Apple') + '. That is an Android clone.');
     if (claim.platform === 'ios') {
       if (!d.apple) return set('bad', 'Not an iPhone', 'Real iPhones always have an Apple chip. This one has ' + (d.chip || 'a non-Apple chip') + '. It is a clone.');
-      if (claim.model && iphones.length && !iphones.some((p) => p.name === claim.model)) return set('warn', 'Not a ' + claim.model, 'It\'s a real iPhone, but it looks like ' + iphones.map((p) => p.name).join(' or ') + '. If Display Zoom is on, turn it off and scan again.');
-      return set('good', 'Real iPhone', claim.model && iphones.some((p) => p.name === claim.model) ? 'Apple chip, screen and system match a ' + claim.model + '.' : 'Apple chip inside. Confirm the model in Settings › General › About.');
+      if (claim.model && iphones.length && !fits) {
+        const said = window.IPHONES.find((p) => p.name === claim.model);
+        const why = said && d.iosExact && said.maxIOS < d.ios && sized(said)
+          ? 'it runs iOS ' + d.ios + ', which ' + an(claim.model) + ' can\'t run.'
+          : 'its screen size doesn\'t fit ' + an(claim.model) + ', even with Display Zoom on.' + (iphones.length <= 3 ? ' It fits ' + iphones.map((p) => p.name).join(' or ') + '.' : '');
+        return set('warn', 'Not ' + an(claim.model), 'It\'s a real iPhone, but ' + why + ' Check the model in Settings › General › About.');
+      }
+      return set('good', 'Real iPhone', fits ? 'Apple chip, screen and system fit ' + an(claim.model) + '. Settings › General › About should show the same model.' : 'Apple chip inside. Confirm the model in Settings › General › About.');
     }
     if (claim.platform === 'android') {
       if (d.apple) return set('bad', 'This is an iPhone', 'The seller said Android, but this device has Apple hardware.');
       const b = brandOf(claim.brand);
-      if (b && b.id !== 'other' && d.model && !b.match.test(d.model)) return set('bad', 'Not a ' + b.name, 'The phone calls itself ' + d.model + ', which is not a ' + b.name + ' model.');
+      if (b && b.id !== 'other' && d.model && !b.match.test(d.model)) return set('bad', 'Not ' + an(b.name), 'The phone calls itself ' + d.model + ', which is not ' + an(b.name) + ' model.');
       const f = window.ANDROID_FLAGSHIPS.find((x) => b && x.brand === b.id && claim.model && x.test.test(claim.model));
       if (f && d.renderer && !f.gpu.test(d.renderer)) return set('bad', 'Wrong chip inside', 'A real ' + f.label + ' uses ' + f.chipText + '. This one has ' + d.chip + '. That points to a clone.');
     }
@@ -196,16 +211,28 @@
   }
 
   // ---------- Automatic tests ----------
-  let media = null, actx = null;
+  let media = null, actx = null, motionAsk = null;
+  // A blocked permission means the person said no, not that the part is broken.
+  // Those tests are marked 'na', left out of the score, and the verdict waits until they're allowed.
+  const PERM_ERR = /NotAllowed|Security|PermissionDenied/;
+  const canMedia = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  const howToAllow = () => {
+    const d = state.device || {};
+    if (d.iosUA && !/CriOS|FxiOS|EdgiOS/.test(d.ua || '')) return 'If Safari doesn\'t ask again, tap aA in the address bar › Website Settings, allow it, then test again.';
+    return 'If you aren\'t asked again, tap the icon left of the web address, allow it, then test again.';
+  };
+  const blocked = (need) => ({ status: 'na', need, text: 'Needs ' + (need === 'mic' ? 'microphone' : need) + ' access', hint: (canMedia() || need === 'motion' ? 'Tap Allow when asked. ' + howToAllow() : 'This browser can\'t open the camera or microphone. Open Zeello in Safari or Chrome.') });
   async function getMedia() {
     if (media) return media;
     media = {};
-    try { media.audio = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); } catch (e) { media.audioErr = true; }
+    try { media.audio = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); } catch (e) { media.audioErr = (e && e.name) || 'Error'; }
     return media;
   }
 
   async function testSound() {
-    if (!actx || media.audioErr || !media.audio) return { status: 'warn', text: 'Microphone not allowed' };
+    if (!canMedia() || (media.audioErr && PERM_ERR.test(media.audioErr))) return blocked('mic');
+    if (media.audioErr || !media.audio) return { status: 'warn', text: media.audioErr === 'NotFoundError' ? 'No microphone found' : 'Microphone didn\'t start', hint: 'Close other apps using the microphone, then test again.' };
+    if (!actx) return { status: 'warn', text: 'Sound test couldn\'t run' };
     try {
       if (actx.state === 'suspended') await actx.resume();
       const an = actx.createAnalyser(); an.fftSize = 4096; an.smoothingTimeConstant = 0.2;
@@ -231,8 +258,9 @@
   async function testCamera(facing) {
     let s;
     try {
+      if (!canMedia()) return blocked('camera');
       try { s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: facing }, width: { ideal: 1280 } } }); }
-      catch (e) { s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing } }); }
+      catch (e) { if (PERM_ERR.test((e && e.name) || '')) throw e; s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing } }); }
       const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.srcObject = s; await v.play();
       const c = document.createElement('canvas'); c.width = 64; c.height = 48; const x = c.getContext('2d');
       let mean = 0, sd = 0;
@@ -248,7 +276,13 @@
       s.getTracks().forEach((t) => t.stop());
       if (mean < 6 && sd < 4) return { status: 'warn', text: 'Picture was black', hint: 'Make sure the lens isn\'t covered or facing the table, then tap to test again.' };
       return { status: 'good', text: 'Working' };
-    } catch (e) { if (s) s.getTracks().forEach((t) => t.stop()); return { status: 'warn', text: 'Didn\'t start', hint: 'Allow camera access and test again. If it still won\'t start, it may be faulty.' }; }
+    } catch (e) {
+      if (s) s.getTracks().forEach((t) => t.stop());
+      const n = (e && e.name) || '';
+      if (!s && PERM_ERR.test(n)) return blocked('camera');
+      if (!s && (n === 'NotFoundError' || n === 'OverconstrainedError')) return { status: 'warn', text: 'No camera found', hint: 'This camera didn\'t show up at all. On a phone that can mean a faulty or missing camera.' };
+      return { status: 'warn', text: 'Didn\'t start', hint: 'Close other apps using the camera and test again. If it still won\'t start, it may be faulty.' };
+    }
   }
 
   async function testMotion() {
@@ -291,7 +325,7 @@
       else if (step.id === 'sound') { await getMedia(); r = await testSound(); }
       else if (step.id === 'rear') r = await testCamera('environment');
       else if (step.id === 'front') r = await testCamera('user');
-      else if (step.id === 'motion') r = await testMotion();
+      else if (step.id === 'motion') r = (await motionAsk) === 'denied' ? blocked('motion') : await testMotion();
       else if (step.id === 'battery') { r = await testBattery(); await wait(300); }
       if (r) state.auto[step.id] = r;
       save();
@@ -333,7 +367,7 @@
   S.scan = () => '<div class="island" id="island"><span class="pulse"></span><span id="island-t">Starting</span></div>' +
     '<section class="screen"><div class="grow" style="justify-content:center">' +
     '<div class="orb small"><i></i><i></i><b></b></div><div style="height:36px"></div>' +
-    '<h2 class="shimmer" style="text-align:center">Scanning this ' + NOUN + '</h2><p class="small" style="text-align:center;margin-top:8px">' + (LAP ? 'Keep the volume up. Allow the camera and mic.' : 'Keep the volume up and hold it in your hand.') + '</p><div style="height:28px"></div>' +
+    '<h2 class="shimmer" style="text-align:center">Scanning this ' + NOUN + '</h2><p class="small" style="text-align:center;margin-top:8px">' + (LAP ? 'Keep the volume up. Allow the camera and mic.' : 'Keep the volume up. Tap Allow for the camera and mic.') + '</p><div style="height:28px"></div>' +
     '<div class="checks">' + AUTO.map((s) => '<div class="chk" id="c-' + s.id + '"><span class="ind"></span><span>' + s.name + '</span></div>').join('') + '</div>' +
     '</div></section>';
 
@@ -358,8 +392,11 @@
     if (id.updates && id.updates.status === 'warn') s -= 6;
     s = Math.max(5, Math.min(99, Math.round(s)));
     const status = id.status === 'bad' ? 'bad' : s >= 80 ? 'good' : s >= 55 ? 'warn' : 'bad';
-    return { s, status };
+    // Tests the person didn't allow. A clone still gets "Don't pay"; otherwise the verdict waits.
+    const need = TESTS.map((t) => state.auto[t[0]]).filter((r) => r && r.status === 'na').map((r) => r.need);
+    return { s, status, held: need.length > 0 && status !== 'bad', need: ['camera', 'mic', 'motion'].filter((n) => need.includes(n)) };
   }
+  const needText = (need) => { const w = need.map((n) => n === 'mic' ? 'microphone' : n === 'motion' ? 'motion sensor' : n); return w.length > 1 ? w.slice(0, -1).join(', ') + ' and ' + w[w.length - 1] : w[0]; };
   const VERDICT = { good: ['Looks genuine', 'Do the checks below before paying.'], warn: ['Be careful', 'Some things need answers before you pay.'], bad: ['Don\'t pay', 'This ' + NOUN + ' isn\'t what it claims to be, or has a serious fault.'] };
   const COLOR = { good: '#4ade80', warn: '#fbbf24', bad: '#f87171' };
 
@@ -412,10 +449,16 @@
     return '<section class="screen report" style="padding-top:36px"><aside class="side">' +
       // Hero
       '<div class="hero">' +
-      '<div class="gauge"><svg viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="44"/><circle class="val" cx="50" cy="50" r="44" stroke="' + COLOR[sc.status] + '" stroke-dasharray="' + C + '" stroke-dashoffset="' + C + '" data-off="' + (C * (1 - sc.s / 100)) + '"/></svg><div class="num" data-to="' + sc.s + '">0</div></div>' +
-      '<p class="eyebrow">' + dot(sc.status, VERDICT[sc.status][0]) + '</p>' +
-      '<h1>' + esc(id.name) + '</h1>' +
-      '<p class="muted">' + VERDICT[sc.status][1] + '</p>' + (SHARED ? '<p class="small shared-note">Shared result · scanned ' + esc(fmtDate(state.at)) + '</p>' : '') + '</div>' + foot('side-foot') + '</aside><div class="main grow">' +
+      (sc.held
+        ? '<div class="gauge"><svg viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="44"/></svg><div class="num">–</div></div>' +
+          '<p class="eyebrow">' + dot('na', 'Not finished') + '</p>' +
+          '<h1>' + esc(id.name) + '</h1>' +
+          '<p class="muted">Zeello needs ' + needText(sc.need) + ' access to finish. Without it, the score wouldn\'t be accurate.</p>' +
+          (SHARED ? '' : '<button class="btn btn-white hero-allow" data-act="allow">Allow access and finish</button>')
+        : '<div class="gauge"><svg viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="44"/><circle class="val" cx="50" cy="50" r="44" stroke="' + COLOR[sc.status] + '" stroke-dasharray="' + C + '" stroke-dashoffset="' + C + '" data-off="' + (C * (1 - sc.s / 100)) + '"/></svg><div class="num" data-to="' + sc.s + '">0</div></div>' +
+          '<p class="eyebrow">' + dot(sc.status, VERDICT[sc.status][0]) + '</p>' +
+          '<h1>' + esc(id.name) + '</h1>' +
+          '<p class="muted">' + VERDICT[sc.status][1] + '</p>') + (SHARED ? '<p class="small shared-note">Shared result · scanned ' + esc(fmtDate(state.at)) + '</p>' : '') + '</div>' + foot('side-foot') + '</aside><div class="main grow">' +
       // This phone
       sec(LAP ? 'What\'s inside' : '',
         row('Hardware', dot(id.status, id.status === 'good' ? 'Genuine' : id.title)) +
@@ -434,7 +477,7 @@
       (SHARED ? '' : sec('Before you pay',
         mustDo().map((m, i) => '<div class="row todo"><span class="n">' + (i + 1) + '</span><div style="flex:1"><div class="t">' + m[0] + '</div><div class="h">' + m[1] + '</div>' +
           (m[2] === 'imei' ? '<input id="imei" class="input" inputmode="numeric" maxlength="15" placeholder="Type it here to check it" value="' + esc(state.imei) + '" style="margin-top:12px;height:44px;font-size:15px"><div id="imei-res" class="small" style="margin-top:8px">' + imeiRes() + '</div>' : '') +
-          '</div></div>').join(''), '', shareRow)) +
+          '</div></div>').join(''), '', sc.held ? '' : shareRow)) +
       '<p class="fine">Zeello gives guidance, not a guarantee. It can\'t see everything, so always do the checks above before you pay. Everything ran on this device and nothing was uploaded. Zeello isn\'t affiliated with any brand named here.</p>' +
       '</div>' + foot('end-foot') + '</section>';
   };
@@ -444,7 +487,7 @@
 
   function animateReport() {
     const v = $('.gauge .val'), n = $('.gauge .num');
-    if (!v) return;
+    if (!v || !n) return;
     requestAnimationFrame(() => { v.style.strokeDashoffset = v.dataset.off; });
     const to = +n.dataset.to, t0 = performance.now();
     const step = (t) => { const p = Math.min(1, (t - t0) / 1400), e = 1 - Math.pow(1 - p, 3); n.textContent = Math.round(to * e); if (p < 1) requestAnimationFrame(step); };
@@ -646,19 +689,28 @@
         return () => removeEventListener('keydown', on, true);
       });
   };
-  async function retest(id) {
+  async function retest(id, ask, quiet) {
     const tile = $('[data-retest="' + id + '"] .st'); if (tile) { tile.className = 'st shimmer'; tile.textContent = 'Testing…'; }
     let r = null;
-    if (id === 'sound') { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); await getMedia(); r = await testSound(); if (media && media.audio) media.audio.getTracks().forEach((t) => t.stop()); media = null; }
+    if (id === 'sound') { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e) {} await getMedia(); r = await testSound(); if (media && media.audio) media.audio.getTracks().forEach((t) => t.stop()); media = null; }
     else if (id === 'rear') r = await testCamera('environment');
     else if (id === 'front') r = await testCamera('user');
-    else if (id === 'motion') { await askMotion(); r = await testMotion(); }
+    else if (id === 'motion') r = (await (ask || askMotion())) === 'denied' ? blocked('motion') : await testMotion();
     else if (id === 'battery') r = await testBattery();
     if (r) state.auto[id] = r;
-    save(); render();
+    save(); if (!quiet) render();
+  }
+  // Ask again for every test that was blocked, then show the finished result.
+  async function allowAndFinish(btn) {
+    const ids = TESTS.map((t) => t[0]).filter((k) => state.auto[k] && state.auto[k].status === 'na');
+    const ask = ids.includes('motion') ? askMotion() : null;
+    if (btn) { btn.disabled = true; btn.textContent = 'Testing…'; }
+    for (const id of ids) await retest(id, ask, true);
+    render();
   }
   async function askMotion() {
-    try { if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') await DeviceOrientationEvent.requestPermission(); } catch (e) {}
+    try { if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') return await DeviceOrientationEvent.requestPermission(); } catch (e) {}
+    return null;
   }
 
 
@@ -705,7 +757,7 @@
   function startScan() {
     // Audio and motion permission must start inside the tap
     try { actx = new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e) {}
-    askMotion();
+    motionAsk = askMotion();
     go('scan');
     runScan();
   }
@@ -723,6 +775,7 @@
     else if (d.act === 'share') openShare();
     else if (d.act === 'x') openShare('x');
     else if (d.act === 'own') location.replace(location.pathname);
+    else if (d.act === 'allow') allowAndFinish(t);
     else if (d.manual) RUN[d.manual]();
     else if (d.retest) retest(d.retest);
     else if (d.m) { const [id, v] = d.m.split(':'); if (v === 'close') { closeOverlay(); render(); } else setManual(id, v); }
