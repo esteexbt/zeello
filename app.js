@@ -533,7 +533,7 @@
     const name = id.name && id.name !== 'Unknown device' ? id.name : NOUN;
     const line = { good: 'It looks genuine.', warn: 'It flagged a few things I need to check.', bad: 'It didn\'t pass. Good thing I checked.' }[sc.status];
     return 'I just checked my ' + name + ' on ' + BRAND + ' and it scored ' + sc.s + '. ' + line +
-      '\n\nCheck if your ' + NOUN + ' is original or fake at ' + location.host + ', then post your result and tag 3 friends.\n\n' + SHARE_TAG;
+      '\n\nCheck if your ' + NOUN + ' is original or fake at ' + location.host + '.\n\n' + SHARE_TAG;
   }
 
   // mode 'x': save the card, then post on X. Otherwise: share the image or copy the link.
